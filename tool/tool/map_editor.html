@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<title>محرر خريطة التل الكبير - الرحلة الأخيرة (v3)</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; display: flex; height: 100vh; background: #141824; color: #f1f5f9; overflow: hidden; }
+  #sidebar {
+    width: 370px; background: #1e2436; padding: 12px; display: flex; flex-direction: column;
+    gap: 9px; border-left: 1px solid #334155; overflow-y: auto;
+  }
+  h2 { margin: 0; font-size: 16.5px; color: #fbbf24; display: flex; justify-content: space-between; align-items: center; }
+  .badge { font-size: 10.5px; background: #0f172a; color: #38bdf8; padding: 2px 7px; border-radius: 99px; border: 1px solid #334155; }
+  .hint { font-size: 11px; color: #94a3b8; line-height: 1.55; background: #151a28; padding: 8px; border-radius: 6px; }
+  .group { background: #151a28; padding: 9px; border-radius: 8px; display: flex; flex-direction: column; gap: 6px; border: 1px solid #232c42; }
+  .group-title { font-size: 12px; font-weight: 700; color: #e2e8f0; }
+  label { font-size: 11.5px; color: #cbd5e1; }
+  input, select, button {
+    padding: 6px 8px; border-radius: 6px; border: 1px solid #334155;
+    background: #0f172a; color: #f8fafc; font-size: 12px; width: 100%;
+  }
+  input[type="checkbox"] { width: auto; accent-color: #f59e0b; }
+  button { cursor: pointer; background: #2563eb; border: none; font-weight: 600; transition: 0.15s; }
+  button:hover { background: #1d4ed8; }
+  button.active { background: #f59e0b; color: #0f172a; }
+  button.secondary { background: #334155; }
+  button.secondary:hover { background: #475569; }
+  button.success { background: #059669; }
+  button.success:hover { background: #047857; }
+  button.danger { background: #dc2626; }
+  button.danger:hover { background: #b91c1c; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row > * { flex: 1; }
+  .grid-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .grid-tools button { padding: 7px 4px; font-size: 11.5px; }
+  .layers-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 11px; }
+  .layers-grid label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  #searchResults {
+    max-height: 110px; overflow-y: auto; display: none; flex-direction: column; gap: 3px;
+    background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 4px;
+  }
+  .search-item {
+    padding: 4px 7px; border-radius: 4px; font-size: 11.5px; cursor: pointer;
+    display: flex; justify-content: space-between; color: #e2e8f0;
+  }
+  .search-item:hover { background: #1e293b; }
+  #canvas-wrap { flex: 1; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #compass {
+    position: absolute; top: 14px; left: 14px; width: 84px; height: 84px;
+    background: rgba(15, 23, 42, 0.88); border: 2px solid #fbbf24; border-radius: 50%;
+    display: grid; place-items: center; pointer-events: none; font-size: 10.5px; font-weight: bold;
+  }
+  #compass span { position: absolute; }
+  #compass .n { top: 4px; color: #ef4444; }
+  #compass .s { bottom: 4px; color: #94a3b8; }
+  #compass .e { right: 6px; color: #38bdf8; }
+  #compass .w { left: 6px; color: #38bdf8; }
+  #stats {
+    position: absolute; top: 14px; right: 14px; background: rgba(15, 23, 42, 0.9);
+    padding: 7px 12px; border-radius: 8px; font-size: 11.5px; color: #e2e8f0; border: 1px solid #334155;
+  }
+  #status {
+    position: absolute; bottom: 12px; right: 12px; background: rgba(15, 23, 42, 0.9);
+    padding: 6px 12px; border-radius: 6px; font-size: 11.5px; color: #cbd5e1; border: 1px solid #334155;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h2>
+    <span>محرر خريطة التل الكبير</span>
+    <span class="badge" id="saveBadge">حفظ تلقائي ✓</span>
+  </h2>
+  <div class="hint">
+    • <b>كليك شمال:</b> وضع عنصر / نقطة | <b>سحب (Shift+كليك):</b> تحريك الكاميرا<br>
+    • <b>كليك يمين أو Enter:</b> إنهاء رسم الشارع أو المبنى أو الجنينة<br>
+    • <b>في وضع التعديل:</b> اسحب أي نقطة، أو <b>Alt+كليك</b> على خط لإضافة نقطة، أو <b>Delete</b> للحذف
+  </div>
+
+  <!-- 1. الملفات والبحث -->
+  <div class="group">
+    <div class="group-title">1. الملفات والبحث السريع</div>
+    <input type="file" id="fileInput" accept=".json,.geojson" />
+    <div class="row">
+      <button class="secondary" onclick="fitMapToView()">🎯 توسيط</button>
+      <button class="secondary" onclick="newBlankMap()">خريطة فاضية</button>
+      <button class="success" onclick="exportJSON()">💾 حفظ JSON</button>
+    </div>
+    <div class="row">
+      <button class="secondary" onclick="flipAxis('z')">قلب شمال/جنوب</button>
+      <button class="secondary" onclick="flipAxis('x')">قلب شرق/غرب</button>
+    </div>
+    <input type="text" id="searchBox" placeholder="🔍 ابحث عن شارع، محل، معلم، حي..." oninput="searchMap()" />
+    <div id="searchResults"></div>
+  </div>
+
+  <!-- 2. أدوات الرسم -->
+  <div class="group">
+    <div class="group-title">2. أدوات الرسم والعناصر</div>
+    <div class="grid-tools">
+      <button id="btn-road" class="active" onclick="setMode('road')">🛣️ طريق</button>
+      <button id="btn-roundabout" class="secondary" onclick="setMode('roundabout')">🔄 ميدان</button>
+      <button id="btn-shop" class="secondary" onclick="setMode('shop')">🏪 محل</button>
+      <button id="btn-building" class="secondary" onclick="setMode('building')">🏢 مبنى</button>
+      <button id="btn-park" class="secondary" onclick="setMode('park')">🌳 جنينة</button>
+      <button id="btn-landmark" class="secondary" onclick="setMode('landmark')">🕌 معلم</button>
+      <button id="btn-prop" class="secondary" onclick="setMode('prop')">🚦 عنصر شارع</button>
+      <button id="btn-water" class="secondary" onclick="setMode('water')">🌊 ترعة</button>
+      <button id="btn-rail" class="secondary" onclick="setMode('rail')">🚆 سكة حديد</button>
+      <button id="btn-neighborhood" class="secondary" onclick="setMode('neighborhood')">📍 اسم حي</button>
+      <button id="btn-edit" class="secondary" style="grid-column: span 2;" onclick="setMode('edit')">✏️ تحديد وتعديل العناصر</button>
+    </div>
+  </div>
+
+  <!-- 3. خصائص العنصر -->
+  <div class="group">
+    <div class="group-title">3. خصائص العنصر الحالي / المحدد</div>
+    <input type="text" id="itemName" placeholder="الاسم بالعربي (مثلاً: أزياء التل / شارع أحمد سامي)" oninput="updateSelected()" />
+
+    <!-- خيارات الطريق / الترعة -->
+    <div id="roadOptions" style="display:flex; flex-direction:column; gap:6px;">
+      <div class="row">
+        <select id="roadType" onchange="onTypeChange()">
+          <option value="trunk">طريق سريع / زراعي (16م)</option>
+          <option value="primary">شارع رئيسي (14م)</option>
+          <option value="secondary" selected>شارع متوسط (11م)</option>
+          <option value="tertiary">شارع فرعي (9م)</option>
+          <option value="residential">شارع سكني / حارة (7م)</option>
+          <option value="unclassified">ممر / طريق داخلي (6.5م)</option>
+        </select>
+        <input type="number" id="itemWidth" value="11" min="2" max="60" step="0.5" title="العرض بالمتر" oninput="updateSelected()" />
+      </div>
+      <label id="bridgeWrap"><input type="checkbox" id="isBridge" onchange="updateSelected()" /> كوبري فوق الترعة</label>
+    </div>
+
+    <!-- خيارات الميدان -->
+    <div id="roundaboutOptions" style="display:none; flex-direction:column; gap:6px;">
+      <div class="row">
+        <div>
+          <label>نصف القطر الخارجي (م)</label>
+          <input type="number" id="rbOuter" value="20" min="8" max="60" oninput="updateSelected()" />
+        </div>
+        <div>
+          <label>نصف قطر الجزيرة (م)</label>
+          <input type="number" id="rbInner" value="9" min="2" max="40" oninput="updateSelected()" />
+        </div>
+      </div>
+      <label><input type="checkbox" id="rbMonument" checked onchange="updateSelected()" /> إضافة نصب / نافورة في الوسط</label>
+    </div>
+
+    <!-- خيارات المحل -->
+    <div id="shopOptions" style="display:none; flex-direction:column; gap:6px;">
+      <label>نوع المحل / النشاط:</label>
+      <select id="shopCategory" onchange="onShopCategoryChange()"></select>
+      <div class="row">
+        <div>
+          <label>العرض (م)</label>
+          <input type="number" id="shopW" value="9" min="2" max="50" step="0.5" oninput="updateSelected()" />
+        </div>
+        <div>
+          <label>العمق (م)</label>
+          <input type="number" id="shopD" value="7" min="2" max="50" step="0.5" oninput="updateSelected()" />
+        </div>
+        <div>
+          <label>الأدوار</label>
+          <input type="number" id="shopFloors" value="1" min="1" max="15" oninput="updateSelected()" />
+        </div>
+      </div>
+      <div class="row">
+        <label style="flex:1.4;">اتجاه الواجهة (درجة):</label>
+        <input type="number" id="shopAngle" value="0" min="0" max="360" step="15" oninput="updateSelected()" />
+      </div>
+    </div>
+
+    <!-- خيارات المبنى -->
+    <div id="buildingOptions" style="display:none; flex-direction:column; gap:6px;">
+      <label>نوع المبنى (ارسم النقاط ثم كليك يمين للإغلاق):</label>
+      <select id="buildingType" onchange="updateSelected()"></select>
+      <div class="row">
+        <label>عدد الأدوار (الارتفاع):</label>
+        <input type="number" id="buildingFloors" value="3" min="1" max="20" oninput="updateSelected()" />
+      </div>
+    </div>
+
+    <!-- خيارات المعالم -->
+    <div id="landmarkOptions" style="display:none; flex-direction:column; gap:6px;">
+      <label>نوع المعلم:</label>
+      <select id="landmarkType" onchange="updateSelected()"></select>
+    </div>
+
+    <!-- خيارات عناصر الشارع -->
+    <div id="propOptions" style="display:none; flex-direction:column; gap:6px;">
+      <label>نوع العنصر في الشارع:</label>
+      <select id="propType" onchange="updateSelected()"></select>
+      <div class="row">
+        <label>الدوران (درجة):</label>
+        <input type="number" id="propAngle" value="0" min="0" max="360" step="15" oninput="updateSelected()" />
+      </div>
+    </div>
+
+    <!-- أزرار التحكم في العنصر المحدد -->
+    <div id="editActions" style="display:none; flex-direction:column; gap:5px; margin-top:4px;">
+      <div class="row">
+        <button class="secondary" onclick="duplicateSelected()">📋 نسخ العنصر</button>
+        <button class="secondary" id="delVertexBtn" style="display:none" onclick="deleteSelectedVertex()">✂️ حذف النقطة</button>
+      </div>
+      <button class="danger" onclick="deleteSelected()">🗑️ حذف العنصر بالكامل</button>
+    </div>
+  </div>
+
+  <!-- 4. إظهار/إخفاء الطبقات -->
+  <div class="group">
+    <div class="group-title">4. الطبقات المعروضة</div>
+    <div class="layers-grid">
+      <label><input type="checkbox" checked onchange="toggleLayer('roads', this.checked)" /> الطرق</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('shops', this.checked)" /> المحلات</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('buildings', this.checked)" /> المباني</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('landmarks', this.checked)" /> المعالم</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('parks', this.checked)" /> الجناين</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('props', this.checked)" /> الشارع</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('waterways', this.checked)" /> الترعة/القطار</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('labels', this.checked)" /> الأسماء</label>
+      <label><input type="checkbox" checked onchange="toggleLayer('grid', this.checked)" /> الشبكة</label>
+    </div>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="mapCanvas"></canvas>
+  <div id="compass">
+    <span class="n">شمال</span>
+    <span class="s">جنوب</span>
+    <span class="e">شرق</span>
+    <span class="w">غرب</span>
+    <span>🧭</span>
+  </div>
+  <div id="stats">طرق: 0 | محلات: 0 | مباني: 0 | معالم: 0</div>
+  <div id="status">X: 0 م | Z: 0 م</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'el_tal_map_editor_v3';
+
+const SHOP_TYPES = {
+  clothing:       { label: 'محل ملابس / أزياء', icon: '👕', color: '#ec4899', w: 10, d: 8 },
+  shoes:          { label: 'أحذية وشنط', icon: '👟', color: '#f43f5e', w: 8, d: 7 },
+  supermarket:    { label: 'سوبر ماركت / بقالة', icon: '🛒', color: '#10b981', w: 11, d: 8 },
+  restaurant:     { label: 'مطعم / كشري / مشويات', icon: '🍔', color: '#f97316', w: 11, d: 8 },
+  cafe:           { label: 'قهوة / كافيه', icon: '☕', color: '#a855f7', w: 10, d: 8 },
+  bakery:         { label: 'فرن / مخبز', icon: '🥖', color: '#eab308', w: 9, d: 7 },
+  sweets:         { label: 'حلواني / عصير / آيس كريم', icon: '🍰', color: '#fb7185', w: 8, d: 7 },
+  butcher:        { label: 'جزارة / فراخ / أسماك', icon: '🥩', color: '#ef4444', w: 8, d: 6 },
+  greengrocer:    { label: 'خضار وفاكهة', icon: '🥬', color: '#22c55e', w: 8, d: 6 },
+  spices:         { label: 'عطارة / محمصة', icon: '🌿', color: '#84cc16', w: 7, d: 6 },
+  pharmacy:       { label: 'صيدلية', icon: '💊', color: '#06b6d4', w: 8, d: 7 },
+  clinic:         { label: 'عيادة / معمل تحاليل', icon: '🩺', color: '#14b8a6', w: 10, d: 8 },
+  electronics:    { label: 'موبايلات / إلكترونيات', icon: '📱', color: '#3b82f6', w: 8, d: 7 },
+  stationery:     { label: 'مكتبة / أدوات مدرسية', icon: '📚', color: '#6366f1', w: 8, d: 6 },
+  barber:         { label: 'حلاق / كوافير', icon: '💈', color: '#8b5cf6', w: 7, d: 6 },
+  laundry:        { label: 'مغسلة / دراي كلين', icon: '🧺', color: '#38bdf8', w: 7, d: 6 },
+  mechanic:       { label: 'ميكانيكي / كاوتش / قطع غيار', icon: '🔧', color: '#64748b', w: 12, d: 9 },
+  vehicle_dealer: { label: 'معرض سيارات / موتوسيكلات / توكتوك', icon: '🛺', color: '#0ea5e9', w: 16, d: 12 },
+  hardware:       { label: 'حدايد وبويات / أدوات منزلية', icon: '🔨', color: '#d97706', w: 10, d: 8 },
+  bank:           { label: 'بنك / ATM / فوري', icon: '🏧', color: '#2563eb', w: 9, d: 7 },
+  kiosk:          { label: 'كشك / منفذ بيع', icon: '🏪', color: '#f59e0b', w: 4, d: 4 },
+  other:          { label: 'محل آخر (مخصص)', icon: '🏷️', color: '#94a3b8', w: 8, d: 7 }
+};
+
+const BUILDING_TYPES = {
+  residential: { label: '🏢 عمارة سكنية', color: '#64748b', floors: 4 },
+  villa:       { label: '🏠 بيت / فيلا', color: '#94a3b8', floors: 2 },
+  commercial:  { label: '🏬 برج / مول تجاري', color: '#0284c7', floors: 5 },
+  warehouse:   { label: '🏭 مخزن / هنجر', color: '#b45309', floors: 1 },
+  government:  { label: '🏛️ مبنى حكومي / خدمي', color: '#4f46e5', floors: 3 }
+};
+
+const LANDMARK_TYPES = {
+  mosque:          { label: 'مسجد', icon: '🕌', color: '#10b981' },
+  church:          { label: 'كنيسة', icon: '⛪', color: '#38bdf8' },
+  depot:           { label: 'مخزن / مستودع بضائع', icon: '📦', color: '#f59e0b' },
+  station:         { label: 'محطة قطار / مواصلات', icon: '🚉', color: '#a855f7' },
+  parking:         { label: 'موقف سيارات / توكتوك', icon: '🅿️', color: '#3b82f6' },
+  gas_station:     { label: 'محطة بنزين', icon: '⛽', color: '#ef4444' },
+  hospital:        { label: 'مستشفى / وحدة صحية', icon: '🏥', color: '#06b6d4' },
+  school:          { label: 'مدرسة / معهد', icon: '🏫', color: '#eab308' },
+  gov:             { label: 'مجلس مدينة / سنترال / بريد', icon: '🏛️', color: '#6366f1' },
+  police:          { label: 'قسم شرطة / مرور / إسعاف', icon: '🚓', color: '#2563eb' },
+  market:          { label: 'سوق شعبي / شادر', icon: '🎪', color: '#f97316' },
+  stadium:         { label: 'مركز شباب / ملعب', icon: '⚽', color: '#22c55e' },
+  cemetery:        { label: 'مقابر / مدافن', icon: '🪦', color: '#94a3b8' },
+  bridge_landmark: { label: 'كوبري / معدية', icon: '🌉', color: '#fb923c' }
+};
+
+const PROP_TYPES = {
+  speed_bump:     { label: 'مطب صناعي', icon: '🚧', color: '#eab308' },
+  traffic_light:  { label: 'إشارة مرور', icon: '🚦', color: '#ef4444' },
+  tree:           { label: 'شجرة / نخلة', icon: '🌴', color: '#22c55e' },
+  street_light:   { label: 'عمود إنارة', icon: '💡', color: '#fde047' },
+  bus_stop:       { label: 'محطة ميكروباص / أتوبيس', icon: '🚏', color: '#38bdf8' },
+  spawn_point:    { label: 'نقطة بداية اللاعب (Spawn)', icon: '🎮', color: '#ec4899' },
+  delivery_point: { label: 'نقطة تسليم أوردرات', icon: '📍', color: '#10b981' }
+};
+
+function populateSelects() {
+  const shopSel = document.getElementById('shopCategory');
+  Object.entries(SHOP_TYPES).forEach(([k, v]) => {
+    shopSel.add(new Option(`${v.icon} ${v.label}`, k));
+  });
+  const bldSel = document.getElementById('buildingType');
+  Object.entries(BUILDING_TYPES).forEach(([k, v]) => {
+    bldSel.add(new Option(v.label, k));
+  });
+  const lmSel = document.getElementById('landmarkType');
+  Object.entries(LANDMARK_TYPES).forEach(([k, v]) => {
+    lmSel.add(new Option(`${v.icon} ${v.label}`, k));
+  });
+  const propSel = document.getElementById('propType');
+  Object.entries(PROP_TYPES).forEach(([k, v]) => {
+    propSel.add(new Option(`${v.icon} ${v.label}`, k));
+  });
+}
+
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+function createEmptyData() {
+  return {
+    city: "التل الكبير",
+    bounds_meters: { width: 2200, depth: 2200 },
+    roads: [],
+    roundabouts: [],
+    shops: [],
+    buildings: [],
+    parks: [],
+    waterways: [],
+    railways: [],
+    neighborhoods: [],
+    landmarks: [],
+    props: []
+  };
+}
+
+function normalizeMapData(data) {
+  const base = createEmptyData();
+  return {
+    ...base,
+    ...data,
+    roads: data.roads || [],
+    roundabouts: data.roundabouts || [],
+    shops: data.shops || [],
+    buildings: data.buildings || [],
+    parks: data.parks || [],
+    waterways: data.waterways || [],
+    railways: data.railways || [],
+    neighborhoods: data.neighborhoods || [],
+    landmarks: (data.landmarks || []).map(l => ({
+      ...l,
+      type: l.type === 'place_of_worship' ? 'mosque' : l.type
+    })),
+    props: data.props || []
+  };
+}
+
+let mapData = loadFromStorage() || createEmptyData();
+let camX = 0, camZ = 0, zoom = 0.65;
+let mode = 'road';
+let draftPoints = [];
+let mouseWorld = { x: 0, z: 0 };
+let isPanning = false, panStart = { x: 0, y: 0 };
+let selected = null; // { listName, index, pointIndex }
+let draggingPoint = false;
+
+const layers = {
+  roads: true, shops: true, buildings: true, landmarks: true,
+  parks: true, props: true, waterways: true, labels: true, grid: true
+};
+
+function toggleLayer(name, visible) {
+  layers[name] = visible;
+  draw();
+}
+
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(mapData));
+    const badge = document.getElementById('saveBadge');
+    badge.textContent = 'تم الحفظ ✓';
+    setTimeout(() => badge.textContent = 'حفظ تلقائي ✓', 1200);
+  } catch (e) {}
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? normalizeMapData(JSON.parse(raw)) : null;
+  } catch (e) { return null; }
+}
+
+function resize() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+function toScreen(wx, wz) {
+  return {
+    x: canvas.width / 2 + (wx - camX) * zoom,
+    y: canvas.height / 2 + (wz - camZ) * zoom
+  };
+}
+function toWorld(sx, sy) {
+  return {
+    x: Math.round((camX + (sx - canvas.width / 2) / zoom) * 10) / 10,
+    z: Math.round((camZ + (sy - canvas.height / 2) / zoom) * 10) / 10
+  };
+}
+
+function snapPoint(pt) {
+  const snapDist = 10 / zoom;
+  for (const list of [mapData.roads, mapData.waterways, mapData.railways, mapData.parks, mapData.buildings]) {
+    for (const line of list) {
+      for (const p of line.points) {
+        if (Math.hypot(p[0] - pt.x, p[1] - pt.z) < snapDist) {
+          return { x: p[0], z: p[1] };
+        }
+      }
+    }
+  }
+  return pt;
+}
+
+function setMode(m) {
+  finishDraft();
+  mode = m;
+  selected = null;
+  document.querySelectorAll('#sidebar button[id^="btn-"]').forEach(b => {
+    b.className = b.id === 'btn-' + m ? 'active' : 'secondary';
+  });
+  updateOptionsVisibility(m);
+  if (m === 'water') document.getElementById('itemWidth').value = 22;
+  if (m === 'road') onTypeChange();
+  draw();
+}
+
+function updateOptionsVisibility(targetType) {
+  document.getElementById('roadOptions').style.display = (targetType === 'road' || targetType === 'roads' || targetType === 'water' || targetType === 'waterways') ? 'flex' : 'none';
+  document.getElementById('roadType').style.display = (targetType === 'road' || targetType === 'roads') ? 'block' : 'none';
+  document.getElementById('bridgeWrap').style.display = (targetType === 'road' || targetType === 'roads') ? 'block' : 'none';
+  document.getElementById('roundaboutOptions').style.display = (targetType === 'roundabout' || targetType === 'roundabouts') ? 'flex' : 'none';
+  document.getElementById('shopOptions').style.display = (targetType === 'shop' || targetType === 'shops') ? 'flex' : 'none';
+  document.getElementById('buildingOptions').style.display = (targetType === 'building' || targetType === 'buildings') ? 'flex' : 'none';
+  document.getElementById('landmarkOptions').style.display = (targetType === 'landmark' || targetType === 'landmarks') ? 'flex' : 'none';
+  document.getElementById('propOptions').style.display = (targetType === 'prop' || targetType === 'props') ? 'flex' : 'none';
+  document.getElementById('editActions').style.display = selected ? 'flex' : 'none';
+  document.getElementById('delVertexBtn').style.display = (selected && selected.pointIndex !== null && mapData[selected.listName][selected.index].points) ? 'block' : 'none';
+}
+
+function onTypeChange() {
+  const widths = { trunk: 16, primary: 14, secondary: 11, tertiary: 9, residential: 7, unclassified: 6.5 };
+  document.getElementById('itemWidth').value = widths[document.getElementById('roadType').value] || 9;
+  updateSelected();
+}
+
+function onShopCategoryChange() {
+  const cat = document.getElementById('shopCategory').value;
+  const info = SHOP_TYPES[cat];
+  if (info && !selected) {
+    document.getElementById('shopW').value = info.w;
+    document.getElementById('shopD').value = info.d;
+  }
+  updateSelected();
+}
+
+function finishDraft() {
+  const name = document.getElementById('itemName').value.trim();
+  const width = parseFloat(document.getElementById('itemWidth').value) || 9;
+
+  if (mode === 'park') {
+    if (draftPoints.length >= 3) {
+      mapData.parks.push({ name: name || 'حديقة عامة', points: draftPoints });
+      saveToStorage();
+    }
+    draftPoints = [];
+    draw();
+    return;
+  }
+
+  if (mode === 'building') {
+    if (draftPoints.length >= 3) {
+      const bType = document.getElementById('buildingType').value;
+      mapData.buildings.push({
+        name: name || '',
+        type: bType,
+        floors: parseInt(document.getElementById('buildingFloors').value) || BUILDING_TYPES[bType].floors,
+        points: draftPoints
+      });
+      saveToStorage();
+    }
+    draftPoints = [];
+    draw();
+    return;
+  }
+
+  if (draftPoints.length < 2) { draftPoints = []; return; }
+
+  if (mode === 'road') {
+    mapData.roads.push({
+      name,
+      type: document.getElementById('roadType').value,
+      width,
+      bridge: document.getElementById('isBridge').checked,
+      points: draftPoints
+    });
+  } else if (mode === 'water') {
+    mapData.waterways.push({
+      name: name || 'ترعة الإسماعيلية',
+      type: 'canal',
+      width,
+      points: draftPoints
+    });
+  } else if (mode === 'rail') {
+    mapData.railways.push({ name: name || 'السكة الحديد', points: draftPoints });
+  }
+  draftPoints = [];
+  saveToStorage();
+  draw();
+}
+
+function distToSegment(p, v, w) {
+  const l2 = (v[0] - w[0]) ** 2 + (v[1] - w[1]) ** 2;
+  if (l2 === 0) return Math.hypot(p.x - v[0], p.z - v[1]);
+  let t = ((p.x - v[0]) * (w[0] - v[0]) + (p.z - v[1]) * (w[1] - v[1])) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (v[0] + t * (w[0] - v[0])), p.z - (v[1] + t * (w[1] - v[1])));
+}
+
+function selectAt(pt, insertVertex = false) {
+  const hitDist = 11 / zoom;
+
+  // 1. Point items first (shops, landmarks, props, neighborhoods)
+  for (const listName of ['shops', 'landmarks', 'props', 'neighborhoods']) {
+    for (let i = 0; i < mapData[listName].length; i++) {
+      const p = mapData[listName][i].pos;
+      if (Math.hypot(p[0] - pt.x, p[1] - pt.z) < hitDist * 1.4) {
+        selected = { listName, index: i, pointIndex: null };
+        draggingPoint = true;
+        syncInspector();
+        return;
+      }
+    }
+  }
+
+  // 2. Roundabouts
+  for (let i = 0; i < mapData.roundabouts.length; i++) {
+    const rb = mapData.roundabouts[i];
+    if (Math.hypot(rb.pos[0] - pt.x, rb.pos[1] - pt.z) < Math.max(hitDist, rb.outerRadius)) {
+      selected = { listName: 'roundabouts', index: i, pointIndex: null };
+      draggingPoint = true;
+      syncInspector();
+      return;
+    }
+  }
+
+  // 3. Polylines & Polygons vertices
+  for (const listName of ['roads', 'buildings', 'parks', 'waterways', 'railways']) {
+    for (let i = 0; i < mapData[listName].length; i++) {
+      const pts = mapData[listName][i].points;
+      for (let j = 0; j < pts.length; j++) {
+        if (Math.hypot(pts[j][0] - pt.x, pts[j][1] - pt.z) < hitDist) {
+          selected = { listName, index: i, pointIndex: j };
+          draggingPoint = true;
+          syncInspector();
+          return;
+        }
+      }
+    }
+  }
+
+  // 4. Polylines & Polygons edges (select whole line or insert vertex with Alt)
+  for (const listName of ['roads', 'buildings', 'parks', 'waterways', 'railways']) {
+    for (let i = 0; i < mapData[listName].length; i++) {
+      const item = mapData[listName][i];
+      const pts = item.points;
+      const isClosed = (listName === 'parks' || listName === 'buildings');
+      const count = isClosed ? pts.length : pts.length - 1;
+      for (let j = 0; j < count; j++) {
+        const a = pts[j], b = pts[(j + 1) % pts.length];
+        if (distToSegment(pt, a, b) < Math.max(hitDist, (item.width || 6) / 2)) {
+          if (insertVertex) {
+            pts.splice(j + 1, 0, [pt.x, pt.z]);
+            delete item.segments;
+            delete item.ribbons;
+            selected = { listName, index: i, pointIndex: j + 1 };
+            saveToStorage();
+          } else {
+            selected = { listName, index: i, pointIndex: null };
+          }
+          syncInspector();
+          return;
+        }
+      }
+    }
+  }
+
+  selected = null;
+  updateOptionsVisibility(mode);
+}
+
+function syncInspector() {
+  if (!selected) return;
+  const item = mapData[selected.listName][selected.index];
+  document.getElementById('itemName').value = item.name || '';
+  updateOptionsVisibility(selected.listName);
+
+  if (item.width) document.getElementById('itemWidth').value = item.width;
+  if (selected.listName === 'roads') {
+    document.getElementById('roadType').value = item.type || 'residential';
+    document.getElementById('isBridge').checked = !!item.bridge;
+  } else if (selected.listName === 'roundabouts') {
+    document.getElementById('rbOuter').value = item.outerRadius || 20;
+    document.getElementById('rbInner').value = item.innerRadius || 9;
+    document.getElementById('rbMonument').checked = !!item.hasMonument;
+  } else if (selected.listName === 'shops') {
+    document.getElementById('shopCategory').value = SHOP_TYPES[item.category] ? item.category : 'other';
+    document.getElementById('shopW').value = item.width || 9;
+    document.getElementById('shopD').value = item.depth || 7;
+    document.getElementById('shopFloors').value = item.floors || 1;
+    document.getElementById('shopAngle').value = item.angle || 0;
+  } else if (selected.listName === 'buildings') {
+    document.getElementById('buildingType').value = item.type || 'residential';
+    document.getElementById('buildingFloors').value = item.floors || 3;
+  } else if (selected.listName === 'landmarks') {
+    document.getElementById('landmarkType').value = LANDMARK_TYPES[item.type] ? item.type : 'mosque';
+  } else if (selected.listName === 'props') {
+    document.getElementById('propType').value = PROP_TYPES[item.type] ? item.type : 'speed_bump';
+    document.getElementById('propAngle').value = item.angle || 0;
+  }
+}
+
+function updateSelected() {
+  if (!selected) return;
+  const item = mapData[selected.listName][selected.index];
+  item.name = document.getElementById('itemName').value.trim();
+
+  if (selected.listName === 'roads') {
+    item.type = document.getElementById('roadType').value;
+    item.width = parseFloat(document.getElementById('itemWidth').value) || item.width;
+    item.bridge = document.getElementById('isBridge').checked;
+  } else if (selected.listName === 'waterways') {
+    item.width = parseFloat(document.getElementById('itemWidth').value) || item.width;
+  } else if (selected.listName === 'roundabouts') {
+    item.outerRadius = parseFloat(document.getElementById('rbOuter').value) || 20;
+    item.innerRadius = parseFloat(document.getElementById('rbInner').value) || 9;
+    item.hasMonument = document.getElementById('rbMonument').checked;
+  } else if (selected.listName === 'shops') {
+    item.category = document.getElementById('shopCategory').value;
+    item.width = parseFloat(document.getElementById('shopW').value) || 9;
+    item.depth = parseFloat(document.getElementById('shopD').value) || 7;
+    item.floors = parseInt(document.getElementById('shopFloors').value) || 1;
+    item.angle = parseFloat(document.getElementById('shopAngle').value) || 0;
+  } else if (selected.listName === 'buildings') {
+    item.type = document.getElementById('buildingType').value;
+    item.floors = parseInt(document.getElementById('buildingFloors').value) || 3;
+  } else if (selected.listName === 'landmarks') {
+    item.type = document.getElementById('landmarkType').value;
+    item.religion = item.type === 'mosque' ? 'muslim' : (item.type === 'church' ? 'christian' : '');
+  } else if (selected.listName === 'props') {
+    item.type = document.getElementById('propType').value;
+    item.angle = parseFloat(document.getElementById('propAngle').value) || 0;
+  }
+  saveToStorage();
+  draw();
+}
+
+function duplicateSelected() {
+  if (!selected) return;
+  const orig = mapData[selected.listName][selected.index];
+  const copy = JSON.parse(JSON.stringify(orig));
+  delete copy.segments;
+  delete copy.ribbons;
+  if (copy.pos) {
+    copy.pos = [Math.round((copy.pos[0] + 12) * 10) / 10, Math.round((copy.pos[1] + 12) * 10) / 10];
+  } else if (copy.points) {
+    copy.points = copy.points.map(p => [Math.round((p[0] + 15) * 10) / 10, Math.round((p[1] + 15) * 10) / 10]);
+  }
+  mapData[selected.listName].push(copy);
+  selected = { listName: selected.listName, index: mapData[selected.listName].length - 1, pointIndex: null };
+  syncInspector();
+  saveToStorage();
+  draw();
+}
+
+function deleteSelectedVertex() {
+  if (!selected || selected.pointIndex === null) return;
+  const item = mapData[selected.listName][selected.index];
+  const minPts = (selected.listName === 'parks' || selected.listName === 'buildings') ? 3 : 2;
+  if (item.points && item.points.length > minPts) {
+    item.points.splice(selected.pointIndex, 1);
+    delete item.segments;
+    delete item.ribbons;
+    selected.pointIndex = null;
+    syncInspector();
+    saveToStorage();
+    draw();
+  } else {
+    alert(`لا يمكن حذف النقطة؛ الحد الأدنى هو ${minPts} نقاط.`);
+  }
+}
+
+function deleteSelected() {
+  if (!selected) return;
+  mapData[selected.listName].splice(selected.index, 1);
+  selected = null;
+  updateOptionsVisibility(mode);
+  saveToStorage();
+  draw();
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+    isPanning = true;
+    panStart = { x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (e.button === 2) { finishDraft(); return; }
+  const pt = snapPoint(toWorld(e.offsetX, e.offsetY));
+  const name = document.getElementById('itemName').value.trim();
+
+  if (mode === 'edit') {
+    selectAt(pt, e.altKey);
+    draw();
+  } else if (mode === 'roundabout') {
+    mapData.roundabouts.push({
+      name: name || 'ميدان',
+      pos: [pt.x, pt.z],
+      outerRadius: parseFloat(document.getElementById('rbOuter').value) || 20,
+      innerRadius: parseFloat(document.getElementById('rbInner').value) || 9,
+      hasMonument: document.getElementById('rbMonument').checked
+    });
+    saveToStorage(); draw();
+  } else if (mode === 'shop') {
+    const category = document.getElementById('shopCategory').value;
+    mapData.shops.push({
+      name: name || SHOP_TYPES[category].label,
+      category,
+      pos: [pt.x, pt.z],
+      width: parseFloat(document.getElementById('shopW').value) || 9,
+      depth: parseFloat(document.getElementById('shopD').value) || 7,
+      floors: parseInt(document.getElementById('shopFloors').value) || 1,
+      angle: parseFloat(document.getElementById('shopAngle').value) || 0
+    });
+    saveToStorage(); draw();
+  } else if (mode === 'landmark') {
+    const lt = document.getElementById('landmarkType').value;
+    mapData.landmarks.push({
+      name: name || LANDMARK_TYPES[lt].label,
+      type: lt,
+      religion: lt === 'mosque' ? 'muslim' : (lt === 'church' ? 'christian' : ''),
+      pos: [pt.x, pt.z]
+    });
+    saveToStorage(); draw();
+  } else if (mode === 'prop') {
+    const ptType = document.getElementById('propType').value;
+    mapData.props.push({
+      name: name || PROP_TYPES[ptType].label,
+      type: ptType,
+      pos: [pt.x, pt.z],
+      angle: parseFloat(document.getElementById('propAngle').value) || 0
+    });
+    saveToStorage(); draw();
+  } else if (mode === 'neighborhood') {
+    if (!name) { alert('اكتب اسم الحي في خانة الاسم الأول'); return; }
+    mapData.neighborhoods.push({ name, type: 'neighbourhood', pos: [pt.x, pt.z] });
+    saveToStorage(); draw();
+  } else {
+    draftPoints.push([pt.x, pt.z]);
+    draw();
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  if (isPanning) {
+    camX -= (e.clientX - panStart.x) / zoom;
+    camZ -= (e.clientY - panStart.y) / zoom;
+    panStart = { x: e.clientX, y: e.clientY };
+    draw();
+    return;
+  }
+  mouseWorld = snapPoint(toWorld(e.offsetX, e.offsetY));
+  document.getElementById('status').textContent =
+    `X (شرق/غرب): ${mouseWorld.x} م | Z (شمال/جنوب): ${mouseWorld.z} م | تكبير: ${Math.round(zoom * 100)}%`;
+
+  if (draggingPoint && selected) {
+    const item = mapData[selected.listName][selected.index];
+    if (item.points && selected.pointIndex !== null) {
+      item.points[selected.pointIndex] = [mouseWorld.x, mouseWorld.z];
+      delete item.segments;
+      delete item.ribbons;
+    } else if (item.pos) {
+      item.pos = [mouseWorld.x, mouseWorld.z];
+    }
+  }
+  draw();
+});
+
+window.addEventListener('mouseup', () => {
+  if (draggingPoint) saveToStorage();
+  isPanning = false;
+  draggingPoint = false;
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = Math.max(0.12, Math.min(6, zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+  draw();
+}, { passive: false });
+
+window.addEventListener('keydown', e => {
+  if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT') return;
+  if (e.key === 'Enter') finishDraft();
+  if (e.key === 'Escape') { draftPoints = []; selected = null; updateOptionsVisibility(mode); draw(); }
+  if (e.key === 'Delete' && selected) deleteSelected();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && draftPoints.length > 0) {
+    draftPoints.pop();
+    draw();
+  }
+});
+
+function drawPolyline(pts, color, widthMeters, dashed = false) {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, widthMeters * zoom);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (dashed) ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  pts.forEach((p, idx) => {
+    const s = toScreen(p[0], p[1]);
+    idx === 0 ? ctx.moveTo(s.x, s.y) : ctx.lineTo(s.x, s.y);
+  });
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPolygon(pts, fillColor, strokeColor, dashed = false) {
+  if (pts.length < 3) return;
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2;
+  if (dashed) ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  pts.forEach((p, idx) => {
+    const s = toScreen(p[0], p[1]);
+    idx === 0 ? ctx.moveTo(s.x, s.y) : ctx.lineTo(s.x, s.y);
+  });
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getCentroid(pts) {
+  let sx = 0, sz = 0;
+  pts.forEach(p => { sx += p[0]; sz += p[1]; });
+  return [sx / pts.length, sz / pts.length];
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Grid
+  if (layers.grid) {
+    const step = 100;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
+    const tl = toWorld(0, 0), br = toWorld(canvas.width, canvas.height);
+    for (let x = Math.floor(tl.x / step) * step; x <= br.x; x += step) {
+      const s = toScreen(x, 0);
+      ctx.beginPath(); ctx.moveTo(s.x, 0); ctx.lineTo(s.x, canvas.height); ctx.stroke();
+    }
+    for (let z = Math.floor(tl.z / step) * step; z <= br.z; z += step) {
+      const s = toScreen(0, z);
+      ctx.beginPath(); ctx.moveTo(0, s.y); ctx.lineTo(canvas.width, s.y); ctx.stroke();
+    }
+  }
+
+  // Origin (0,0)
+  const o = toScreen(0, 0);
+  ctx.strokeStyle = '#475569';
+  ctx.beginPath(); ctx.moveTo(o.x - 14, o.y); ctx.lineTo(o.x + 14, o.y);
+  ctx.moveTo(o.x, o.y - 14); ctx.lineTo(o.x, o.y + 14); ctx.stroke();
+
+  // Parks
+  if (layers.parks) {
+    mapData.parks.forEach((pk, idx) => {
+      const isSel = selected && selected.listName === 'parks' && selected.index === idx;
+      drawPolygon(pk.points, 'rgba(34, 197, 94, 0.24)', isSel ? '#fbbf24' : '#22c55e');
+      if (layers.labels && zoom > 0.35) {
+        const c = getCentroid(pk.points);
+        const s = toScreen(c[0], c[1]);
+        ctx.fillStyle = '#86efac';
+        ctx.font = 'bold 11.5px sans-serif';
+        ctx.fillText('🌳 ' + (pk.name || 'حديقة'), s.x - 20, s.y);
+      }
+      if (mode === 'edit') drawVertices(pk.points, '#4ade80', isSel ? selected.pointIndex : null);
+    });
+  }
+
+  // Buildings
+  if (layers.buildings) {
+    mapData.buildings.forEach((b, idx) => {
+      const isSel = selected && selected.listName === 'buildings' && selected.index === idx;
+      const info = BUILDING_TYPES[b.type] || BUILDING_TYPES.residential;
+      drawPolygon(b.points, 'rgba(100, 116, 139, 0.32)', isSel ? '#fbbf24' : info.color);
+      if (layers.labels && zoom > 0.45) {
+        const c = getCentroid(b.points);
+        const s = toScreen(c[0], c[1]);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(`🏢 ${b.name || ''} (${b.floors || 3}د)`, s.x - 18, s.y);
+      }
+      if (mode === 'edit') drawVertices(b.points, '#94a3b8', isSel ? selected.pointIndex : null);
+    });
+  }
+
+  // Waterways & Railways
+  if (layers.waterways) {
+    mapData.waterways.forEach((w, idx) => {
+      const isSel = selected && selected.listName === 'waterways' && selected.index === idx;
+      drawPolyline(w.points, isSel ? '#fbbf24' : '#0284c7', w.width || 22);
+      if (mode === 'edit') drawVertices(w.points, '#38bdf8', isSel ? selected.pointIndex : null);
+    });
+    mapData.railways.forEach((r, idx) => {
+      const isSel = selected && selected.listName === 'railways' && selected.index === idx;
+      drawPolyline(r.points, isSel ? '#fbbf24' : '#a855f7', 4, true);
+      if (mode === 'edit') drawVertices(r.points, '#c084fc', isSel ? selected.pointIndex : null);
+    });
+  }
+
+  // Roads
+  if (layers.roads) {
+    mapData.roads.forEach((r, idx) => {
+      const isSel = selected && selected.listName === 'roads' && selected.index === idx;
+      const baseColor = r.bridge ? '#f97316' : (r.type === 'trunk' || r.type === 'primary' ? '#94a3b8' : '#64748b');
+      drawPolyline(r.points, isSel ? '#fbbf24' : baseColor, r.width || 9);
+      if (layers.labels && r.name && zoom > 0.35) {
+        const mid = r.points[Math.floor(r.points.length / 2)];
+        const s = toScreen(mid[0], mid[1]);
+        ctx.fillStyle = isSel ? '#fde047' : '#e2e8f0';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(r.name, s.x, s.y - 6);
+      }
+      if (mode === 'edit') drawVertices(r.points, '#38bdf8', isSel ? selected.pointIndex : null);
+    });
+
+    // Roundabouts
+    mapData.roundabouts.forEach((rb, idx) => {
+      const isSel = selected && selected.listName === 'roundabouts' && selected.index === idx;
+      const s = toScreen(rb.pos[0], rb.pos[1]);
+      const outerR = Math.max(8, rb.outerRadius * zoom);
+      const innerR = Math.max(4, rb.innerRadius * zoom);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(s.x, s.y, outerR, 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? '#f59e0b' : '#475569'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, innerR, 0, Math.PI * 2);
+      ctx.fillStyle = '#16a34a'; ctx.fill();
+      if (rb.hasMonument) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(2.5, innerR * 0.35), 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24'; ctx.fill();
+      }
+      ctx.restore();
+      if (layers.labels && rb.name) {
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 11.5px sans-serif';
+        ctx.fillText('🔄 ' + rb.name, s.x + outerR + 4, s.y + 4);
+      }
+    });
+  }
+
+  // Shops
+  if (layers.shops) {
+    mapData.shops.forEach((sh, idx) => {
+      const isSel = selected && selected.listName === 'shops' && selected.index === idx;
+      const info = SHOP_TYPES[sh.category] || SHOP_TYPES.other;
+      const s = toScreen(sh.pos[0], sh.pos[1]);
+      const w = Math.max(10, (sh.width || 9) * zoom);
+      const d = Math.max(7, (sh.depth || 7) * zoom);
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate((sh.angle || 0) * Math.PI / 180);
+      ctx.fillStyle = isSel ? '#fbbf24' : '#334155';
+      ctx.fillRect(-w / 2, -d / 2, w, d);
+      ctx.fillStyle = info.color;
+      ctx.fillRect(-w / 2, d / 2 - 3, w, 4);
+      ctx.restore();
+
+      if (layers.labels && zoom > 0.4) {
+        ctx.fillStyle = isSel ? '#fde047' : '#f8fafc';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(`${info.icon} ${sh.name || info.label}`, s.x + 8, s.y + 4);
+      }
+    });
+  }
+
+  // Street Props
+  if (layers.props) {
+    mapData.props.forEach((pr, idx) => {
+      const isSel = selected && selected.listName === 'props' && selected.index === idx;
+      const info = PROP_TYPES[pr.type] || PROP_TYPES.speed_bump;
+      const s = toScreen(pr.pos[0], pr.pos[1]);
+      ctx.fillStyle = isSel ? '#fbbf24' : info.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, isSel ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+      if (layers.labels && zoom > 0.55) {
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '10.5px sans-serif';
+        ctx.fillText(`${info.icon} ${pr.name || ''}`, s.x + 7, s.y + 3);
+      }
+    });
+  }
+
+  // Landmarks
+  if (layers.landmarks) {
+    mapData.landmarks.forEach((l, idx) => {
+      const isSel = selected && selected.listName === 'landmarks' && selected.index === idx;
+      const info = LANDMARK_TYPES[l.type] || { icon: '📍', color: '#34d399' };
+      const s = toScreen(l.pos[0], l.pos[1]);
+      ctx.fillStyle = isSel ? '#fbbf24' : info.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, isSel ? 8 : 6, 0, Math.PI * 2); ctx.fill();
+      if (layers.labels) {
+        ctx.fillStyle = isSel ? '#fde047' : '#a7f3d0';
+        ctx.font = 'bold 11.5px sans-serif';
+        ctx.fillText(`${info.icon} ${l.name}`, s.x + 9, s.y + 4);
+      }
+    });
+  }
+
+  // Neighborhoods
+  if (layers.labels) {
+    mapData.neighborhoods.forEach((n, idx) => {
+      const isSel = selected && selected.listName === 'neighborhoods' && selected.index === idx;
+      const s = toScreen(n.pos[0], n.pos[1]);
+      ctx.fillStyle = isSel ? '#38bdf8' : 'rgba(251, 191, 36, 0.95)';
+      ctx.font = 'bold 13.5px sans-serif';
+      ctx.fillText('📍 ' + n.name, s.x, s.y);
+    });
+  }
+
+  // Draft preview
+  if (draftPoints.length > 0) {
+    if (mode === 'park' || mode === 'building') {
+      const col = mode === 'park' ? '#4ade80' : '#38bdf8';
+      drawPolygon([...draftPoints, [mouseWorld.x, mouseWorld.z]], 'rgba(56, 189, 248, 0.15)', col, true);
+    } else {
+      drawPolyline([...draftPoints, [mouseWorld.x, mouseWorld.z]], '#22c55e', 8, true);
+    }
+  }
+
+  document.getElementById('stats').textContent =
+    `طرق: ${mapData.roads.length} | محلات: ${mapData.shops.length} | مباني: ${mapData.buildings.length} | معالم: ${mapData.landmarks.length}`;
+}
+
+function drawVertices(pts, color, activeIdx) {
+  pts.forEach((p, j) => {
+    const s = toScreen(p[0], p[1]);
+    ctx.fillStyle = activeIdx === j ? '#fbbf24' : color;
+    const sz = activeIdx === j ? 10 : 7;
+    ctx.fillRect(s.x - sz / 2, s.y - sz / 2, sz, sz);
+  });
+}
+
+// Search
+function searchMap() {
+  const q = document.getElementById('searchBox').value.trim().toLowerCase();
+  const box = document.getElementById('searchResults');
+  box.innerHTML = '';
+  if (!q) { box.style.display = 'none'; return; }
+
+  const hits = [];
+  const addHits = (listName, labelAr, getPos) => {
+    mapData[listName].forEach((item, index) => {
+      if (item.name && item.name.toLowerCase().includes(q)) {
+        hits.push({ listName, index, name: item.name, labelAr, pos: getPos(item) });
+      }
+    });
+  };
+  addHits('roads', 'شارع', r => r.points[Math.floor(r.points.length / 2)]);
+  addHits('shops', 'محل', s => s.pos);
+  addHits('landmarks', 'معلم', l => l.pos);
+  addHits('roundabouts', 'ميدان', rb => rb.pos);
+  addHits('neighborhoods', 'حي', n => n.pos);
+  addHits('parks', 'جنينة', p => getCentroid(p.points));
+  addHits('buildings', 'مبنى', b => getCentroid(b.points));
+
+  if (hits.length === 0) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'flex';
+  hits.slice(0, 25).forEach(h => {
+    const div = document.createElement('div');
+    div.className = 'search-item';
+    div.innerHTML = `<span>${h.name}</span><span style="color:#94a3b8">${h.labelAr}</span>`;
+    div.onclick = () => {
+      camX = h.pos[0];
+      camZ = h.pos[1];
+      zoom = Math.max(zoom, 1.2);
+      setMode('edit');
+      selected = { listName: h.listName, index: h.index, pointIndex: null };
+      syncInspector();
+      draw();
+    };
+    box.appendChild(div);
+  });
+}
+
+// Fit map coordinates into viewport
+function fitMapToView() {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  const includePt = ([x, z]) => {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+  };
+  for (const list of [mapData.roads, mapData.waterways, mapData.railways, mapData.parks, mapData.buildings]) {
+    list.forEach(item => item.points.forEach(includePt));
+  }
+  for (const list of [mapData.shops, mapData.landmarks, mapData.roundabouts, mapData.neighborhoods, mapData.props]) {
+    list.forEach(item => includePt(item.pos));
+  }
+  if (!isFinite(minX)) { camX = 0; camZ = 0; zoom = 0.65; draw(); return; }
+  camX = (minX + maxX) / 2;
+  camZ = (minZ + maxZ) / 2;
+  const spanX = Math.max(100, maxX - minX + 120);
+  const spanZ = Math.max(100, maxZ - minZ + 120);
+  zoom = Math.max(0.15, Math.min(2.5, Math.min(canvas.width / spanX, canvas.height / spanZ)));
+  draw();
+}
+
+// Import JSON or GeoJSON
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (parsed.type === 'FeatureCollection' && Array.isArray(parsed.features)) {
+        mapData = convertGeoJSONToMapData(parsed);
+        alert('تم استيراد ملف GeoJSON وتحويله إلى إحداثيات بالمتر بنجاح!');
+      } else {
+        mapData = normalizeMapData(parsed);
+      }
+      saveToStorage();
+      fitMapToView();
+    } catch (err) {
+      alert('حدث خطأ أثناء قراءة الملف: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+function convertGeoJSONToMapData(fc) {
+  const out = createEmptyData();
+  let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  const scanCoords = (c) => {
+    if (typeof c[0] === 'number') {
+      minLon = Math.min(minLon, c[0]); maxLon = Math.max(maxLon, c[0]);
+      minLat = Math.min(minLat, c[1]); maxLat = Math.max(maxLat, c[1]);
+    } else c.forEach(scanCoords);
+  };
+  fc.features.forEach(f => f.geometry && scanCoords(f.geometry.coordinates));
+
+  const cLon = (minLon + maxLon) / 2, cLat = (minLat + maxLat) / 2;
+  const mPerLon = 111320 * Math.cos(cLat * Math.PI / 180), mPerLat = 110540;
+  const toMeters = ([lon, lat]) => [
+    Math.round((lon - cLon) * mPerLon * 10) / 10,
+    Math.round(-(lat - cLat) * mPerLat * 10) / 10
+  ];
+
+  const osmShopMap = {
+    clothes: 'clothing', fashion: 'clothing', shoes: 'shoes', supermarket: 'supermarket',
+    convenience: 'supermarket', bakery: 'bakery', butcher: 'butcher', greengrocer: 'greengrocer',
+    mobile_phone: 'electronics', electronics: 'electronics', books: 'stationery',
+    stationery: 'stationery', hairdresser: 'barber', car_repair: 'mechanic',
+    hardware: 'hardware', kiosk: 'kiosk'
+  };
+
+  fc.features.forEach(f => {
+    if (!f.geometry) return;
+    const props = f.properties || {};
+    const name = props.name || props['name:ar'] || '';
+    const gType = f.geometry.type;
+
+    if (gType === 'LineString') {
+      const pts = f.geometry.coordinates.map(toMeters);
+      if (props.waterway) out.waterways.push({ name: name || 'ترعة', type: 'canal', width: 20, points: pts });
+      else if (props.railway) out.railways.push({ name: name || 'سكة حديد', points: pts });
+      else out.roads.push({ name, type: props.highway || 'secondary', width: 10, bridge: !!props.bridge, points: pts });
+    } else if (gType === 'Polygon') {
+      const pts = f.geometry.coordinates[0].map(toMeters);
+      if (props.leisure === 'park' || props.landuse === 'grass') {
+        out.parks.push({ name: name || 'حديقة', points: pts });
+      } else if (props.building) {
+        out.buildings.push({ name, type: 'residential', floors: parseInt(props['building:levels']) || 3, points: pts });
+      }
+    } else if (gType === 'Point') {
+      const pos = toMeters(f.geometry.coordinates);
+      if (props.shop || ['restaurant', 'cafe', 'pharmacy', 'bank'].includes(props.amenity)) {
+        const cat = osmShopMap[props.shop] || (SHOP_TYPES[props.amenity] ? props.amenity : 'other');
+        const info = SHOP_TYPES[cat];
+        out.shops.push({ name: name || info.label, category: cat, pos, width: info.w, depth: info.d, floors: 1, angle: 0 });
+      } else {
+        out.landmarks.push({ name: name || 'معلم', type: props.amenity || 'mosque', pos });
+      }
+    }
+  });
+  return out;
+}
+
+function newBlankMap() {
+  if (!confirm('متأكد إنك عاوز تبدأ خريطة فاضية من الصفر؟')) return;
+  mapData = createEmptyData();
+  selected = null;
+  camX = 0; camZ = 0; zoom = 0.65;
+  saveToStorage();
+  draw();
+}
+
+function flipAxis(axis) {
+  const flipPt = p => axis === 'z' ? [p[0], -p[1]] : [-p[0], p[1]];
+  for (const list of [mapData.roads, mapData.waterways, mapData.railways, mapData.parks, mapData.buildings]) {
+    list.forEach(line => {
+      line.points = line.points.map(flipPt);
+      delete line.segments;
+      delete line.ribbons;
+    });
+  }
+  for (const list of [mapData.neighborhoods, mapData.landmarks, mapData.roundabouts, mapData.shops, mapData.props]) {
+    list.forEach(item => {
+      item.pos = flipPt(item.pos);
+      if (typeof item.angle === 'number') {
+        item.angle = axis === 'z' ? (180 - item.angle + 360) % 360 : (360 - item.angle) % 360;
+      }
+    });
+  }
+  saveToStorage();
+  draw();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(mapData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'el_tal_el_kebir.json';
+  a.click();
+}
+
+populateSelects();
+resize();
+if (mapData.roads.length > 0 || mapData.shops.length > 0) fitMapToView();
+</script>
+</body>
+</html>

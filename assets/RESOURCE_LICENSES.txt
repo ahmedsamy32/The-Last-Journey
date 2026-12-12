@@ -1,0 +1,37 @@
+الرحلة الأخيرة — تراخيص الموارد
+
+بيانات الخريطة
+© OpenStreetMap contributors · Open Database License 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+ملف البيانات المشتق مرفق في assets/maps/el_tal_el_kebir.json.
+
+مجسّمات المدينة
+تتضمن المجموعة أعمالًا بترخيص CC BY 3.0 وأعمالًا بـCC0. سجل الأسماء وأصحاب الأعمال وروابط النماذج والرخص لكل ملف:
+https://poly.pizza/l/kJqRAIGsw0/credits
+
+Building Green، Building Red، Brown Building، Power Box، Planter & Bushes — J-Toastie
+Bench — Danni Bittman
+Bicycle، Motorcycle، Bus، Fire hydrant، Tree — Poly by Google
+Bus Stop — Zsky
+https://creativecommons.org/licenses/by/3.0/
+
+مجسّمات الشوارع الإضافية
+المصدر يسرد مؤلف كل مجسّم وترخيصه، وتشمل المجموعة أعمالًا بـCC0 وأعمالًا بترخيص CC BY.
+https://poly.pizza/bundle/Urban-Clutter-WS2QYG2YIX
+
+مجسّم التوك توك
+Low Poly Autorickshaw aka TukTuk — Nirmal.Justin · CC BY 4.0
+https://sketchfab.com/3d-models/low-poly-autorickshaw-aka-tuktuk-c7c87455ad014b3f9fc8c9fb2d164a61
+https://creativecommons.org/licenses/by/4.0/
+
+تُضبط أحجام المجسّمات واتجاهاتها ومواضعها وإضاءتها عند عرضها داخل مشاهد اللعبة.
+
+مجسّم المسجد
+Mosque — assetfactory · Sketchfab Standard
+https://sketchfab.com/3d-models/mosque-1f0b8f2eec0944fba13b1af00caafbe2
+https://sketchfab.com/licenses
+
+الخط
+Noto Sans Arabic · SIL Open Font License 1.1
+نص الرخصة وإشعار حقوق الخط مرفقان في assets/fonts/OFL.txt.

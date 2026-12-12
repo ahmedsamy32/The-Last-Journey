@@ -1,0 +1,37 @@
+name: last_delivery
+description: مغامرة قيادة وتوصيل ثلاثية الأبعاد في التل الكبير من تطوير أحمد سامي.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: '>=3.50.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  audioplayers: 6.8.1
+  shared_preferences: 2.5.6
+
+  material_ui: 1.13.0
+  thermion_flutter: 0.8.0
+  vector_math: 2.4.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/audio/
+    - assets/branding/last_journey.png
+    - assets/models/
+    - assets/maps/el_tal_el_kebir.game.json
+    - assets/maps/el_tal_el_kebir.overview.json
+    - assets/fonts/OFL.txt
+    - assets/RESOURCE_LICENSES.txt
+  fonts:
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic.ttf

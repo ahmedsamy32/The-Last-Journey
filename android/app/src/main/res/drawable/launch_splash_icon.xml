@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Proportional padding keeps the wide logo within Android's splash icon mask. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/last_journey_splash"
+    android:insetLeft="23%"
+    android:insetRight="23%"
+    android:insetTop="25.3%"
+    android:insetBottom="25.3%" />
