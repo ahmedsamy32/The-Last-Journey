@@ -13,6 +13,22 @@ class _DriveScenery {
           directional: false,
         ));
       }
+      for (final site in city.deliverySites) {
+        if (site.kind != CityDeliverySiteKind.shop ||
+            site.building.name.isEmpty) {
+          continue;
+        }
+        final shop = site.building;
+        final facing = Offset(math.sin(shop.yaw), math.cos(shop.yaw));
+        _signs.add((
+          name: shop.name,
+          point: _at(
+            shop.point - facing * (shop.depth / 2 + .15),
+            shop.height * .73,
+          ),
+          directional: false,
+        ));
+      }
       if (city.deliveryOffice case final office?) {
         _signs.add((
           name: deliveryOfficeName,
@@ -1418,6 +1434,9 @@ class _DriveScenery {
       for (final prop in city.nearbyProps(game.position, 29)) {
         final building =
             prop.kind.residential ||
+            prop.kind == CityProp.apartment ||
+            prop.kind == CityProp.terrace ||
+            prop.kind == CityProp.tree ||
             prop.kind == CityProp.shop ||
             prop.kind == CityProp.deliveryOffice ||
             prop.kind == CityProp.mosque;

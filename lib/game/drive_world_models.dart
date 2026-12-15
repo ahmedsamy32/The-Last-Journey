@@ -136,7 +136,9 @@ class _WorldModels {
 
   Future<void> _loadRoad() async {
     try {
-      final texture = await _RoadTexture.fromPack();
+      final texture = game.city == null
+          ? await _RoadTexture.fromPack()
+          : _RoadTexture.create(const Color(0xff535963));
       if (game._closed) {
         texture.dispose();
         return;

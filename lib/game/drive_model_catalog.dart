@@ -114,10 +114,25 @@ const _cityMeshes = <CityProp, (_DriveModelSpec, int)>{
   CityProp.corner: (_cornerModel, 20),
   CityProp.block: (_blockModel, 20),
   CityProp.shop: (
-    _DriveModelSpec('City Shop.glb', meters: 1, dimensions: (1, 1, 1)),
+    _DriveModelSpec('TalMarket.glb', meters: 1, dimensions: (1, 1, 1)),
     12,
   ),
-  CityProp.deliveryOffice: (_cornerModel, 1),
+  CityProp.deliveryOffice: (
+    _DriveModelSpec('TalOffice.glb', meters: 1, dimensions: (1, 1, 1)),
+    1,
+  ),
+  CityProp.terrace: (
+    _DriveModelSpec('TalTerrace.glb', meters: 1, dimensions: (1, 1, 1)),
+    18,
+  ),
+  CityProp.apartment: (
+    _DriveModelSpec('TalApartments.glb', meters: 1, dimensions: (1, 1, 1)),
+    16,
+  ),
+  CityProp.tree: (
+    _DriveModelSpec('Tree.glb', meters: 1, dimensions: (1, 1, 1)),
+    12,
+  ),
   CityProp.mosque: (
     _DriveModelSpec('mosque.glb', meters: 1, dimensions: (1, 1, 1)),
     2,

@@ -32,6 +32,9 @@ enum CityProp {
   barrel,
   boxes,
   streetLight,
+  apartment,
+  terrace,
+  tree,
   shop;
 
   bool get residential => this == home || this == corner || this == block;
@@ -1232,6 +1235,123 @@ class CityBuilder {
       }
     }
     _buildDeliverySites(frontages);
+    if (data.authoredBuildings) _fillStreetGaps();
+  }
+
+  // Build only after delivery stops and IDs have been fixed. Protect the
+  // entire walk from each shop door to its street, including older saves.
+  void _fillStreetGaps() {
+    final protected = _CityGrid<CityStop>();
+    for (final stop in [
+      ...stops,
+      for (final site in deliverySites) site.stop,
+    ]) {
+      protected.add(
+        stop,
+        Rect.fromPoints(stop.point, stop.roadPoint).inflate(1.3),
+      );
+    }
+    final parks = [
+      for (final p in data.parks)
+        if (p.isNotEmpty) _outlineBounds(p),
+    ];
+    bool place(CityPlacement prop) {
+      final area = Rect.fromCircle(center: prop.point, radius: prop.radius);
+      if (parks.any(area.overlaps) ||
+          prop.contains(start.point, 2) ||
+          data.roundabouts.any(
+            (r) =>
+                (r.point - prop.point).distance < r.outerRadius + prop.radius,
+          ) ||
+          protected.anyIn(area, (stop) {
+            final ray = stop.roadPoint - stop.point;
+            final delta = prop.point - stop.point;
+            final t = ray.distanceSquared < .0001
+                ? 0.0
+                : ((delta.dx * ray.dx + delta.dy * ray.dy) /
+                          ray.distanceSquared)
+                      .clamp(0.0, 1.0);
+            return (delta - ray * t).distance < prop.radius + 1.15;
+          })) {
+        return false;
+      }
+      return _addProp(prop);
+    }
+
+    // Use the road's local axes. Try a smaller frontage on narrow lots.
+    var index = 0;
+    for (final chain in _streetChains(
+      _roads.where((r) => !r.line.bridge && r.line.width >= 4),
+    )) {
+      var along = 4.2;
+      for (final step in chain) {
+        final road = step.span;
+        final tangent = (step.end - step.start) / road.length;
+        final side = Offset(-tangent.dy, tangent.dx);
+        for (; along < road.length; along += 8.8) {
+          final center = step.start + tangent * along;
+          for (final sign in [-1.0, 1.0]) {
+            final normal = side * sign;
+            final edge =
+                center + normal * (road.line.width / 2 + citySidewalkWidth);
+            final yaw = math.atan2(normal.dx, normal.dy);
+            index++;
+            final tall = (index * 17 + index ~/ 3) % 5 < 2;
+            final kind = tall ? CityProp.apartment : CityProp.terrace;
+            final height = (tall ? 11.9 : 8.6) + (index % 7) * .27;
+            bool house(double width, double depth, double gap) => place(
+              CityPlacement(
+                kind,
+                edge + normal * (depth / 2 + gap),
+                width,
+                height,
+                depth,
+                yaw: yaw,
+                solid: true,
+              ),
+            );
+            if (index % 9 != 0 &&
+                (house(8.25, 7.2, .65) || house(6.1, 5.8, 1.05))) {
+              continue;
+            }
+            if (index % 3 == 0 || index % 7 == 0) {
+              place(
+                CityPlacement(
+                  CityProp.tree,
+                  edge + normal * 1.85,
+                  3.2,
+                  4.8 + index % 3 * .47,
+                  3.2,
+                  yaw: yaw,
+                ),
+              );
+            }
+          }
+        }
+        along -= road.length;
+      }
+    }
+
+    // A second pass can add shade behind narrow or irregular street lots.
+    // Keep building placement independent of these ornamental trees.
+    for (final road in _roads) {
+      if (road.line.bridge || road.length < 10) continue;
+      final normal = Offset(-road.delta.dy, road.delta.dx) / road.length;
+      for (var along = 5.0; along < road.length; along += 16) {
+        final point = road.a + road.delta * (along / road.length);
+        for (final sign in [-1.0, 1.0]) {
+          final pos = point + normal * (sign * (road.line.width / 2 + 6.1));
+          if (nearbyProps(pos, 8).any(
+            (p) => p.kind == CityProp.tree && (p.point - pos).distance < 7,
+          )) {
+            continue;
+          }
+          place(
+            CityPlacement(CityProp.tree, pos, 3.9, 5.65, 3.9, yaw: road.yaw),
+          );
+        }
+      }
+    }
   }
 
   Iterable<(CityPlacement, CitySpan)> _shopFrontages(CityMapSite site) sync* {

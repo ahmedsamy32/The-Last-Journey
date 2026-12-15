@@ -172,3 +172,16 @@ The inventory lists the 97 library files and two standalone models. Runtime copi
 | `Trash Container Open.glb` | 1 | 2 | 0 |
 | `Wheels Stack.glb` | 1 | 2 | 1 |
 | `Wood Planks.glb` | 1 | 2 | 0 |
+
+## Street frontage
+
+Run `python3 tool/build_street_models.py` at the project root to regenerate the four original GLBs. All four have a +Z entrance in glTF space, with a base at Y = 0. The renderer reflects Z and scales each model to its lot.
+
+| Model | Use |
+| --- | --- |
+| TalOffice.glb | Delivery office with a teal canopy |
+| TalMarket.glb | Storefronts with side windows |
+| TalTerrace.glb | Three-storey infill |
+| TalApartments.glb | Four-storey infill |
+
+Trees use the existing Tree.glb from the city asset collection. Additional houses are scenery with collisions. They do not create delivery jobs or alter saved delivery IDs.

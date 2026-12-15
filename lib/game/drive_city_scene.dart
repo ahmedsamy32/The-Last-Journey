@@ -20,6 +20,8 @@ class _CityDriveScenery {
   final _ribbonMeshes = <CityRoadRibbon, _CitySurface>{};
   late final _exits = [for (final exit in city.exits) (exit, _exitModel(exit))];
   static final _distantBuildings = {
+    CityProp.apartment: _distantBuilding(const Color(0xffd3bd97)),
+    CityProp.terrace: _distantBuilding(const Color(0xffba815f)),
     CityProp.home: _distantBuilding(const Color(0xffad8e74)),
     CityProp.corner: _distantBuilding(const Color(0xffa36d5b)),
     CityProp.block: _distantBuilding(const Color(0xff828270)),
@@ -28,8 +30,8 @@ class _CityDriveScenery {
     CityProp.shop: _distantBuilding(const Color(0xffa88a70)),
   };
 
-  static const _detailDistance = 35.0;
-  static const _localDistance = 82.0;
+  static const _detailDistance = 40.0;
+  static const _localDistance = 99.0;
   static final _goldCrate = _buildGoldCrate();
 
   static _Model _buildGoldCrate() {
@@ -128,29 +130,31 @@ class _CityDriveScenery {
     mesh.box(_modelOrigin, .96, .93, .96, wall, openTop: true);
     mesh.box(const _Vec3(0, .93, 0), 1, .07, 1, const Color(0xff8a8074));
     // Inset bands on all sides keep distant facades legible at low cost.
-    for (final y in [.29, .68]) {
+    for (final y in [.15, .44, .73]) {
       for (final side in [-.482, .482]) {
-        const glass = Color(0xff465962);
-        mesh.face(
-          [
-            _Vec3(-.33, y, side),
-            _Vec3(.33, y, side),
-            _Vec3(.33, y + .13, side),
-            _Vec3(-.33, y + .13, side),
-          ],
-          glass,
-          bothSides: true,
-        );
-        mesh.face(
-          [
-            _Vec3(side, y, -.33),
-            _Vec3(side, y, .33),
-            _Vec3(side, y + .13, .33),
-            _Vec3(side, y + .13, -.33),
-          ],
-          glass,
-          bothSides: true,
-        );
+        for (final x in [-.28, 0.0, .28]) {
+          const glass = Color(0xff465962);
+          mesh.face(
+            [
+              _Vec3(x - .075, y, side),
+              _Vec3(x + .075, y, side),
+              _Vec3(x + .075, y + .13, side),
+              _Vec3(x - .075, y + .13, side),
+            ],
+            glass,
+            bothSides: true,
+          );
+          mesh.face(
+            [
+              _Vec3(side, y, x - .075),
+              _Vec3(side, y, x + .075),
+              _Vec3(side, y + .13, x + .075),
+              _Vec3(side, y + .13, x - .075),
+            ],
+            glass,
+            bothSides: true,
+          );
+        }
       }
     }
     return mesh.model(_modelOrigin, 1.25);
@@ -208,6 +212,7 @@ class _CityDriveScenery {
       layer.add(mesh);
     }
 
+    renderer.streetShader = renderer.roadTexture?.onStreet(renderer.camera);
     for (final layer in [water, minorRoads, mainRoads]) {
       renderer.beginFlat(canvas);
       for (final mesh in layer) {
@@ -215,6 +220,8 @@ class _CityDriveScenery {
       }
       renderer.endFlat();
     }
+    renderer.streetShader?.dispose();
+    renderer.streetShader = null;
     for (final layer in [minorRoads, mainRoads]) {
       for (final mesh in layer) {
         if (mesh.raised case final detail?) renderer.add(detail);
@@ -339,8 +346,7 @@ class _CityDriveScenery {
               points[j + 2] - center.dy,
             ),
         ],
-        const Color(0xff9d917a),
-        material: _Surface.pavers,
+        const Color(0xffae9f89),
         bothSides: true,
       );
     }
@@ -357,6 +363,37 @@ class _CityDriveScenery {
         const Color(0xff658458),
         bothSides: true,
       );
+    }
+    // Paved loading apron. Keep the pavement beneath the raised curb and
+    // clip each slab to its tile to avoid cracks or duplicate geometry.
+    if (city.deliveryOffice case final office?) {
+      final entry = office.storefront;
+      final out = Offset(math.sin(entry.yaw), math.cos(entry.yaw));
+      final right = Offset(out.dy, -out.dx);
+      if (area.inflate(13).contains(entry.point)) {
+        _Vec3 corner(double u, double v) =>
+            _at(entry.point + right * u + out * v - center, -.016);
+        for (var ix = -6; ix < 6; ix++) {
+          for (var iz = -6; iz < 3; iz++) {
+            final x = ix * 1.25, z = iz * 1.15;
+            final slab = _clipSurface([
+              corner(x, z),
+              corner(x, z + 1.13),
+              corner(x + 1.23, z + 1.13),
+              corner(x + 1.23, z),
+            ], area.shift(-center));
+            if (slab.length >= 3) {
+              b.face(
+                slab,
+                (ix + iz) % 3 == 0
+                    ? const Color(0xffbeae98)
+                    : const Color(0xffc6b7a3),
+                bothSides: true,
+              );
+            }
+          }
+        }
+      }
     }
     return b.model(_at(center, 0), area.size.center(Offset.zero).distance + 1);
   }
@@ -450,18 +487,8 @@ class _CityDriveScenery {
         }
       case CityLayer.road:
         final a = span.yA + .012, d = span.yB + .012;
-        if (detailed && !span.line.bridge) {
-          for (final side in [-1, 1]) {
-            strip(
-              .75,
-              side * (width / 2 + .375),
-              const Color(0xff857966),
-              a - .007,
-              d - .007,
-              material: _Surface.pavers,
-            );
-          }
-        }
+        // No uncut shoulder strips here. They used to paint a band of
+        // dirt across the intersecting lane on the software renderer.
         final asphaltTint = _asphaltTint(span);
         final startJoin = city.junctionAt(span.a, currentY: span.yA);
         final endJoin = city.junctionAt(span.b, currentY: span.yB);
@@ -471,7 +498,22 @@ class _CityDriveScenery {
         final lastPaint = span.length - markingSetback(endJoin);
         // Paint lane edges in world space on both backends. A stretched
         // texture would bend the line at camera-facing triangle seams.
-        strip(width, 0, asphaltTint, a, d, material: _Surface.asphalt);
+        // Short panels keep the aggregate from stretching across long
+        // perspective triangles. The native pass uses one depth-tested strip.
+        final segments = detailed ? (span.length / 3.5).ceil() : 1;
+        for (var i = 0; i < segments; i++) {
+          final from = i / segments, to = (i + 1) / segments;
+          strip(
+            width,
+            0,
+            asphaltTint,
+            _ease(a, d, from),
+            _ease(a, d, to),
+            start: from,
+            end: to,
+            material: _Surface.asphalt,
+          );
+        }
         for (final junction in [startJoin, endJoin]) {
           if (junction != null && junction.owner == span) {
             cap(
@@ -489,9 +531,9 @@ class _CityDriveScenery {
           final from = walk.start / span.length, to = walk.end / span.length;
           final inner = walk.side * width / 2;
           final outer = walk.side * (width / 2 + citySidewalkWidth);
-          final panels = ((walk.end - walk.start) / 10).ceil();
-          const sidewalkTint = Color(0xffc8c0ae);
-          const curbTint = Color(0xffd8d1bd);
+          final panels = ((walk.end - walk.start) / 2.4).ceil();
+          const sidewalkTint = Color(0xffbcb6a9);
+          const curbTint = Color(0xffe2d8c2);
           for (var i = 0; i < panels; i++) {
             final l = _ease(from, to, i / panels);
             final r = _ease(from, to, (i + 1) / panels);
@@ -554,7 +596,7 @@ class _CityDriveScenery {
             strip(
               .085,
               side * (width / 2 - .22),
-              const Color(0xffcfc3a5),
+              const Color(0xffede8d9),
               _ease(a, d, from) + .018,
               _ease(a, d, to) + .018,
               start: from,
@@ -574,7 +616,7 @@ class _CityDriveScenery {
             strip(
               .11,
               0,
-              const Color(0xffd6c6a0),
+              const Color(0xfff1dfaf),
               _ease(a, d, from) + .023,
               _ease(a, d, to) + .023,
               start: from,

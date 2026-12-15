@@ -583,6 +583,52 @@ void main() {
     },
   );
 
+  test('new street frontage fills empty lots without blocking delivery entrances', () {
+    final props = city.nearbyProps(
+      city.data.bounds.center,
+      city.data.bounds.longestSide,
+    );
+    final infill = props
+        .where(
+          (p) => p.kind == CityProp.apartment || p.kind == CityProp.terrace,
+        )
+        .toList();
+    final nearOffice = infill
+        .where((p) => (p.point - city.start.point).distance < 80)
+        .length;
+    final trees = props.where((p) => p.kind == CityProp.tree).length;
+    // ignore: avoid_print
+    print(
+      'Street frontage: ${infill.length} buildings, $nearOffice near the office, $trees trees',
+    );
+    expect(nearOffice, greaterThanOrEqualTo(5));
+    expect(trees, greaterThan(0));
+    expect(infill.every((p) => p.solid), isTrue);
+    for (final site in city.deliverySites) {
+      final stop = site.stop;
+      final nearby = city
+          .nearbyProps(stop.point, 30)
+          .where(
+            (p) =>
+                p.kind == CityProp.apartment ||
+                p.kind == CityProp.terrace ||
+                p.kind == CityProp.tree,
+          );
+      for (final prop in nearby) {
+        for (var i = 0; i <= 16; i++) {
+          expect(
+            prop.contains(
+              Offset.lerp(stop.roadPoint, stop.point, i / 16)!,
+              .32,
+            ),
+            isFalse,
+            reason: site.id,
+          );
+        }
+      }
+    }
+  });
+
   test('city models clear the streets, bridges, canal and rail corridors', () {
     final props = city
         .nearbyProps(city.data.bounds.center, city.data.bounds.longestSide)

@@ -575,6 +575,7 @@ class _DriveRenderer {
       >[];
   _SurfaceAtlas? atlas;
   _RoadTexture? roadTexture;
+  ImageShader? streetShader;
   late _DriveProjection camera;
   _DriveFrustum? frustum;
   late Size size;
@@ -710,7 +711,14 @@ class _DriveRenderer {
       final material = face.surface;
       final asphalt = material?.kind == _Surface.asphalt && roadTexture != null;
       final textured = material != null && (asphalt || atlas != null);
-      if (textured) {
+      final projectedRoad =
+          asphalt &&
+          streetShader != null &&
+          _flatCanvas != null &&
+          face.roadUv == null;
+      if (projectedRoad) {
+        _projectedUv.setRange(start, end, _projected, start);
+      } else if (textured) {
         index = start;
         for (var i = 0; i < length; i += 3) {
           final world =
@@ -726,7 +734,9 @@ class _DriveRenderer {
         }
       }
       final color = _shade(face, center, normal, depth);
-      final shader = face.roadUv != null
+      final shader = projectedRoad
+          ? streetShader
+          : face.roadUv != null
           ? roadTexture?.deck?.shader
           : asphalt
           ? roadTexture?.shader

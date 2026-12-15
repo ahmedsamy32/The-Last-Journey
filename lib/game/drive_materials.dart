@@ -25,6 +25,44 @@ class _RoadTexture {
 
   static Offset uv(_Vec3 point) => point.ground * (_size / _metersPerTile);
 
+  // Map a tile on the horizontal road plane to the view with homogeneous
+  // coordinates. Interpolating UVs in screen space stretches the foreground.
+  ImageShader onStreet(_DriveProjection camera) {
+    const tile = 2.3;
+    final anchor = camera.eye + camera.forward * 9;
+    final base = camera.view(
+      _Vec3(
+        (anchor.x / tile).round() * tile,
+        .012,
+        (anchor.z / tile).round() * tile,
+      ),
+    );
+    final m = Float64List(16);
+    void column(int i, _Vec3 p) {
+      m[i] = camera.focal * p.x + camera.center.dx * p.z;
+      m[i + 1] = -camera.focal * p.y + camera.center.dy * p.z;
+      m[i + 3] = p.z;
+    }
+
+    column(
+      0,
+      _Vec3(camera.right.x, camera.up.x, camera.forward.x) * (tile / _size),
+    );
+    column(
+      4,
+      _Vec3(camera.right.z, camera.up.z, camera.forward.z) * (tile / _size),
+    );
+    m[10] = 1;
+    column(12, base);
+    return ImageShader(
+      image,
+      TileMode.repeated,
+      TileMode.repeated,
+      m,
+      filterQuality: FilterQuality.medium,
+    );
+  }
+
   static Future<_RoadTexture> fromPack() async {
     final doc = await _GltfDocument.load(asset);
     final mesh = doc
@@ -148,7 +186,9 @@ class _RoadDeck {
     for (var i = 0; i < indices.length; i += 3) {
       final ids = [for (var k = 0; k < 3; k++) indices[i + k].single.toInt()];
       // The upper carriageway is at Y=5 cm, between the X=±500 cm curbs.
-      if (!ids.every((id) => points[id][1] == 5 && points[id][0].abs() <= 500)) {
+      if (!ids.every(
+        (id) => points[id][1] == 5 && points[id][0].abs() <= 500,
+      )) {
         continue;
       }
       final triangle = <Offset>[];
