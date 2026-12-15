@@ -421,6 +421,28 @@ class _RoadPainter extends CustomPainter {
       oldDelegate.projection.size != projection.size;
 }
 
+void paintDeliveryRoute(
+  Canvas canvas,
+  DrivingGame game,
+  Offset Function(Offset) project,
+  double width,
+) {
+  final points = game.deliveryRoadPath;
+  if (points.length < 2) return;
+  final path = Path()..addPolygon(points.map(project).toList(), false);
+  final ink = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = width * 1.85
+    ..color = const Color(0xdd101327);
+  canvas.drawPath(path, ink);
+  ink
+    ..strokeWidth = width
+    ..color = game.mission == DriveMission.carrying ? _dropOff : _pickup;
+  canvas.drawPath(path, ink);
+}
+
 class _MapMarkers extends CustomPainter {
   _MapMarkers(
     this.game,
@@ -459,6 +481,7 @@ class _MapMarkers extends CustomPainter {
       canvas.drawCircle(at, radius / zoom, paint..color = color);
     }
 
+    paintDeliveryRoute(canvas, game, projection.project, 2.8 / zoom);
     for (final shop in shops) {
       dot(shop, zoom >= 3 ? 2.5 : 1.7, _shop);
     }
@@ -496,7 +519,9 @@ class _MapMarkers extends CustomPainter {
           text: zone.name,
           style: TextStyle(
             color: color,
-            fontSize: 10 / zoom,
+            fontFamily: 'Noto Sans Arabic',
+            backgroundColor: const Color(0xdf101327),
+            fontSize: 13 / zoom,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -541,6 +566,7 @@ class _MapMarkers extends CustomPainter {
         text: TextSpan(
           text: arabicDigits(stored),
           style: TextStyle(
+            fontFamily: 'Noto Sans Arabic',
             fontSize: 9 / zoom,
             color: nightInk,
             fontWeight: FontWeight.bold,

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -6,6 +7,7 @@ import 'city_map_geometry.dart';
 import 'city_map_loader.dart';
 
 part 'city_streets.dart';
+part 'city_navigation.dart';
 
 const cityWaterLevel = -.3;
 const deliveryOfficeName = 'مكتب التوصيل';
@@ -254,8 +256,10 @@ class CityBuilder {
     start = deliveryOffice?.player ?? (point: point, yaw: road.yaw);
     _populate();
     _renderTiles = _buildRenderTiles();
+    navigation = CityNavigation._(this);
   }
 
+  late final CityNavigation navigation;
   static const chunkSize = 72.0;
   static const renderTileSize = chunkSize / 3;
   final CityMapData data;

@@ -63,7 +63,7 @@ The inventory lists the 97 library files and two standalone models. Runtime copi
 
 | File | Meshes | Nodes | Textures |
 | --- | ---: | ---: | ---: |
-| `mosque.glb` | 4 | 6 | 6 |
+| `mosque.glb` | 1 | 1 | 0 |
 | `tuktuk.glb` | 21 | 42 | 1 |
 
 ### City model library (57)

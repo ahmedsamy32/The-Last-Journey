@@ -28,9 +28,7 @@ https://creativecommons.org/licenses/by/4.0/
 تُضبط أحجام المجسّمات واتجاهاتها ومواضعها وإضاءتها عند عرضها داخل مشاهد اللعبة.
 
 مجسّم المسجد
-Mosque — assetfactory · Sketchfab Standard
-https://sketchfab.com/3d-models/mosque-1f0b8f2eec0944fba13b1af00caafbe2
-https://sketchfab.com/licenses
+مسجد التل — مجسّم صُمّم للمشروع باستخدام Blender، من دون نماذج أو صور خارجية.
 
 الخط
 Noto Sans Arabic · SIL Open Font License 1.1

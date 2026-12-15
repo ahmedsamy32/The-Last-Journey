@@ -345,6 +345,16 @@ class DrivingGame {
       : _vehicle?.kind.deliveryTier ?? DeliveryTier.onFoot;
   CityDeliveryPlan? get cityDelivery => freeDrive ? null : _deliveryPlan;
 
+  List<Offset> get deliveryRoadPath {
+    final target = cityDestination;
+    if (target == null) return const [];
+    return city!.navigation.route(
+      position,
+      target.roadPoint,
+      currentY: groundY,
+    );
+  }
+
   CityStop? get cityDestination {
     if (freeDrive || city == null) return null;
     final carrying = _mission == DriveMission.carrying;
@@ -430,7 +440,7 @@ class DrivingGame {
       route: plan.route,
       cargo: plan.cargo,
       packages: plan.packages,
-      distance: delta.distance.round(),
+      distance: (delta.distance / city!.data.coordinateScale).round(),
       bearing: (bearing / (math.pi / 12)).round(),
       seconds: _deliverySeconds?.ceil() ?? plan.config.timeLimit?.inSeconds,
       reward: (plan.reward * _deliveryMultiplier).round(),

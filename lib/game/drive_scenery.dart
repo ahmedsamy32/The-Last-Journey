@@ -1414,6 +1414,24 @@ class _DriveScenery {
       }
     }
 
+    if (game.city case final city?) {
+      for (final prop in city.nearbyProps(game.position, 29)) {
+        final building =
+            prop.kind.residential ||
+            prop.kind == CityProp.shop ||
+            prop.kind == CityProp.deliveryOffice ||
+            prop.kind == CityProp.mosque;
+        if (!building &&
+            prop.kind != CityProp.boxes &&
+            prop.kind != CityProp.barrel &&
+            prop.kind != CityProp.planter &&
+            prop.kind != CityProp.bench) {
+          continue;
+        }
+        if ((prop.point - game.position).distanceSquared > 29 * 29) continue;
+        _groundDisc(prop.point, prop.yaw, prop.width * 1.42, prop.depth * 1.42);
+      }
+    }
     for (final point in _streetPools) {
       if ((point - game.position).distance < (game.highGraphics ? 48 : 31)) {
         _groundDisc(point, 0, 7.4, 8.6, warm: true);

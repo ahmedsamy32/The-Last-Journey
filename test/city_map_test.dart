@@ -96,6 +96,15 @@ void main() {
           ],
         ),
       );
+      expect(
+        town.navigation.route(Offset.zero, const Offset(60, 0), currentY: 2.4),
+        isEmpty,
+        reason: 'An isolated bridge cannot turn onto the road beneath it',
+      );
+      expect(
+        town.navigation.route(Offset.zero, const Offset(60, 0)).last,
+        const Offset(60, 0),
+      );
       expect(town.junctionAt(Offset.zero)?.intersection, isTrue);
       expect(town.junctionAt(Offset.zero, currentY: 2.4), isNull);
       expect(town.cameraBlocked(Offset.zero, 2.4), isTrue);
@@ -421,6 +430,53 @@ void main() {
     expect(city.blocked(city.start.point, .32), isFalse);
     expect(city.stops.length, greaterThanOrEqualTo(2));
     expect(city.stops.any((stop) => stop.name == station.name), isTrue);
+  });
+
+  test(
+    'tuk-tuk payment is charged once and survives reloading with a route',
+    () {
+      final game = DrivingGame(
+        city: city,
+        progress: DriveProgress(position: city.start.point, money: 1600),
+      );
+      addTearDown(game.disposeSession);
+      game.tap(DriveInput.interact);
+      expect(game.selectVehicle(DriveVehicle.tukTuk), isTrue);
+      expect(game.money, 200);
+      expect(game.selectVehicle(DriveVehicle.tukTuk), isTrue);
+      expect(game.money, 200);
+      final saved = game.progress.encode();
+      final restored = DrivingGame(
+        city: city,
+        progress: DriveProgress.decode(saved, bounds: city.data.bounds),
+      );
+      addTearDown(restored.disposeSession);
+      expect(restored.cityDelivery?.tier, DeliveryTier.tuktuk);
+      expect(restored.cityDelivery?.pickupId, game.cityDelivery?.pickupId);
+      expect(restored.owns(DriveVehicle.tukTuk), isTrue);
+      expect(restored.deliveryRoadPath, isNotEmpty);
+      expect(restored.money, 200);
+    },
+  );
+
+  test('all mapped shops have a road route from the delivery office', () {
+    final office = city.deliveryOffice!.vehicle.point;
+    final unreachable = <String>[];
+    for (final shop in city.data.shops) {
+      final target = city.deliverySite(shop.id)!.stop.roadPoint;
+      final path = city.navigation.route(office, target);
+      if (path.isEmpty) {
+        unreachable.add(shop.id);
+        continue;
+      }
+      expect(path.last, target);
+      expect((path.first - office).distance, lessThan(12));
+      for (var i = 1; i < path.length; i++) {
+        final midpoint = (path[i - 1] + path[i]) / 2;
+        expect(city.roadAt(midpoint), isNotNull, reason: shop.id);
+      }
+    }
+    expect(unreachable, isEmpty);
   });
 
   test('the supplied v4 map drives the city and delivery points', () {

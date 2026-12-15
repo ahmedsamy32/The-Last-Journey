@@ -111,8 +111,8 @@ const _blockModel = _DriveModelSpec(
 
 const _cityMeshes = <CityProp, (_DriveModelSpec, int)>{
   CityProp.home: (_homeModel, 24),
-  CityProp.corner: (_homeModel, 20),
-  CityProp.block: (_homeModel, 20),
+  CityProp.corner: (_cornerModel, 20),
+  CityProp.block: (_blockModel, 20),
   CityProp.shop: (
     _DriveModelSpec('City Shop.glb', meters: 1, dimensions: (1, 1, 1)),
     12,

@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../game/drive_game.dart';
+import '../game/drive_world.dart' show DriveMission;
 import '../world/city_builder.dart';
 import '../world/city_map_loader.dart';
-import 'full_map_overlay.dart' show paintMapArrow, waypointColor;
+import 'full_map_overlay.dart'
+    show paintDeliveryRoute, paintMapArrow, waypointColor;
 
 class CityRadar extends StatelessWidget {
   const CityRadar({super.key, required this.game, this.expanded = false});
@@ -111,6 +113,7 @@ class _CityRadarPainter extends CustomPainter {
     }
     canvas.restore();
 
+    paintDeliveryRoute(canvas, game, project, 2.6);
     if (expanded) {
       for (final place in [
         ...city.data.neighborhoods,
@@ -145,14 +148,6 @@ class _CityRadarPainter extends CustomPainter {
     }
 
     paint.style = PaintingStyle.fill;
-    if (target case final goal?) {
-      final t = project(goal.roadPoint);
-      final marker = Offset(
-        t.dx.clamp(10, size.width - 10),
-        t.dy.clamp(19.0, math.max(19.0, size.height - 17)),
-      );
-      canvas.drawCircle(marker, 5, paint..color = const Color(0xffffc477));
-    }
     if (city.deliveryOffice case final office?) {
       final location = project(office.storefront.point);
       final home = Offset(
@@ -185,6 +180,36 @@ class _CityRadarPainter extends CustomPainter {
       }
     }
     final playerMarker = project(game.mapPose.value.position);
+    if (target case final goal?) {
+      final delta = project(goal.point) - playerMarker;
+      final factor = math.max(
+        1.0,
+        math.max(
+          delta.dx.abs() / math.max(1.0, size.width / 2 - 9),
+          delta.dy.abs() / math.max(1.0, size.height / 2 - 12),
+        ),
+      );
+      final marker = playerMarker + delta / factor;
+      final color = game.mission == DriveMission.carrying
+          ? const Color(0xffffc46c)
+          : const Color(0xff79e9c8);
+      canvas.drawCircle(marker, 7, paint..color = const Color(0xff101327));
+      canvas.drawCircle(marker, 5, paint..color = color);
+      if (factor > 1) {
+        canvas.save();
+        canvas.translate(marker.dx, marker.dy);
+        canvas.rotate(math.atan2(delta.dy, delta.dx));
+        canvas.drawPath(
+          Path()
+            ..moveTo(9, 0)
+            ..lineTo(3, 4)
+            ..lineTo(3, -4)
+            ..close(),
+          paint,
+        );
+        canvas.restore();
+      }
+    }
     if (game.waypoint.value case final pin?) {
       final delta = project(pin) - playerMarker;
       final rect = box.deflate(9);

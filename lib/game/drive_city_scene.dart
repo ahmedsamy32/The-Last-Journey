@@ -4,7 +4,6 @@ typedef _CitySurface = ({_Model ground, _Model? raised, _Model? markings});
 
 enum _CityTerrainBand {
   horizon(_DriveProjection.far),
-  local(_CityDriveScenery._localDistance),
   details(_CityDriveScenery._detailDistance);
 
   const _CityTerrainBand(this.reach);
@@ -24,11 +23,13 @@ class _CityDriveScenery {
     CityProp.home: _distantBuilding(const Color(0xffad8e74)),
     CityProp.corner: _distantBuilding(const Color(0xffa36d5b)),
     CityProp.block: _distantBuilding(const Color(0xff828270)),
+    CityProp.deliveryOffice: _distantBuilding(const Color(0xffb66a4d)),
+    CityProp.mosque: _distantBuilding(const Color(0xffdbbc86)),
     CityProp.shop: _distantBuilding(const Color(0xffa88a70)),
   };
 
   static const _detailDistance = 35.0;
-  static const _localDistance = 60.0;
+  static const _localDistance = 82.0;
   static final _goldCrate = _buildGoldCrate();
 
   static _Model _buildGoldCrate() {
@@ -48,19 +49,11 @@ class _CityDriveScenery {
     'motorway_link',
   }.contains(span.line.type);
 
-  static double _spanDistance(CitySpan span) {
-    if (span.line.layer != CityLayer.road ||
-        span.line.bridge ||
-        _mainRoad(span)) {
-      return _DriveProjection.far;
-    }
-    return _localDistance;
-  }
-
   static bool _landmark(CityProp kind) =>
       kind == CityProp.mosque || kind == CityProp.deliveryOffice;
 
-  static bool _hasShell(CityProp kind) => _distantBuildings.containsKey(kind);
+  static bool _hasShell(CityProp kind) =>
+      !_landmark(kind) && _distantBuildings.containsKey(kind);
 
   static double _propDistance(CityProp kind) => _landmark(kind)
       ? _DriveProjection.far
@@ -77,7 +70,7 @@ class _CityDriveScenery {
       _DriveProjection.far,
       visibleCell: frustum?.cell,
     )) {
-      final distance = _spanDistance(span) + span.line.width / 2;
+      final distance = _DriveProjection.far + span.line.width / 2;
       if ((span.nearest(eye) - eye).distanceSquared > distance * distance) {
         continue;
       }
@@ -134,6 +127,32 @@ class _CityDriveScenery {
     final mesh = _MeshBuilder();
     mesh.box(_modelOrigin, .96, .93, .96, wall, openTop: true);
     mesh.box(const _Vec3(0, .93, 0), 1, .07, 1, const Color(0xff8a8074));
+    // Inset bands on all sides keep distant facades legible at low cost.
+    for (final y in [.29, .68]) {
+      for (final side in [-.482, .482]) {
+        const glass = Color(0xff465962);
+        mesh.face(
+          [
+            _Vec3(-.33, y, side),
+            _Vec3(.33, y, side),
+            _Vec3(.33, y + .13, side),
+            _Vec3(-.33, y + .13, side),
+          ],
+          glass,
+          bothSides: true,
+        );
+        mesh.face(
+          [
+            _Vec3(side, y, -.33),
+            _Vec3(side, y, .33),
+            _Vec3(side, y + .13, .33),
+            _Vec3(side, y + .13, -.33),
+          ],
+          glass,
+          bothSides: true,
+        );
+      }
+    }
     return mesh.model(_modelOrigin, 1.25);
   }
 
@@ -231,14 +250,10 @@ class _CityDriveScenery {
         if (span.line.layer != CityLayer.road) continue;
         final mesh = _nativeDetails.putIfAbsent(
           span,
-          () => _spanModel(span, true, texturedDeck: false),
+          () => _spanModel(span, true),
         );
         if (mesh.raised case final raised?) terrain.add(raised);
         if (mesh.markings case final paint?) terrain.add(paint);
-        continue;
-      }
-      if ((_spanDistance(span) == _DriveProjection.far) !=
-          (band == _CityTerrainBand.horizon)) {
         continue;
       }
       final ribbon = city.roadRibbon(span);
@@ -346,11 +361,7 @@ class _CityDriveScenery {
     return b.model(_at(center, 0), area.size.center(Offset.zero).distance + 1);
   }
 
-  _CitySurface _spanModel(
-    CitySpan span,
-    bool detailed, {
-    bool texturedDeck = true,
-  }) {
+  _CitySurface _spanModel(CitySpan span, bool detailed) {
     final b = _MeshBuilder();
     final raised = _MeshBuilder();
     final paint = _MeshBuilder();
@@ -458,39 +469,9 @@ class _CityDriveScenery {
             junction?.intersection == true ? junction!.radius + 2 : 0;
         final firstPaint = markingSetback(startJoin);
         final lastPaint = span.length - markingSetback(endJoin);
-        final deck = texturedDeck ? models.roadTexture?.deck : null;
-        if (deck == null || !detailed) {
-          strip(width, 0, asphaltTint, a, d, material: _Surface.asphalt);
-        } else {
-          final cuts = <double>{
-            0,
-            span.length,
-            firstPaint.clamp(0.0, span.length),
-            lastPaint.clamp(0.0, span.length),
-          }.toList()..sort();
-          for (var i = 1; i < cuts.length; i++) {
-            final length = cuts[i] - cuts[i - 1];
-            final tiles = (length / 10).ceil();
-            for (var j = 0; j < tiles; j++) {
-              final t = (cuts[i - 1] + length * j / tiles) / span.length;
-              final end =
-                  (cuts[i - 1] + length * (j + 1) / tiles) / span.length;
-              final start = at(t, -width / 2, _ease(a, d, t));
-              deck.tile(
-                b,
-                start,
-                _at(normal * width, 0),
-                at(end, -width / 2, _ease(a, d, end)) - start,
-                asphaltTint,
-                clip: nearEdge ? limits : null,
-                painted:
-                    width >= 7 &&
-                    cuts[i - 1] >= firstPaint &&
-                    cuts[i] <= lastPaint,
-              );
-            }
-          }
-        }
+        // Paint lane edges in world space on both backends. A stretched
+        // texture would bend the line at camera-facing triangle seams.
+        strip(width, 0, asphaltTint, a, d, material: _Surface.asphalt);
         for (final junction in [startJoin, endJoin]) {
           if (junction != null && junction.owner == span) {
             cap(
@@ -565,9 +546,8 @@ class _CityDriveScenery {
         }
 
         if (detailed &&
-            deck == null &&
             lastPaint - firstPaint > .5 &&
-            (width >= 8.5 || (span.line.bridge && width >= 5))) {
+            (width >= 7 || (span.line.bridge && width >= 5))) {
           final from = firstPaint / span.length;
           final to = lastPaint / span.length;
           for (final side in [-1.0, 1.0]) {
@@ -583,7 +563,7 @@ class _CityDriveScenery {
             );
           }
         }
-        if (detailed && deck == null && width >= 8.5) {
+        if (detailed && width >= 7) {
           for (
             var meter = firstPaint + .65;
             meter < lastPaint - .8;
@@ -736,8 +716,11 @@ class _CityDriveScenery {
       }
       final point = _at(prop.point, models.game.map.propElevation(prop));
       final dimensions = _Vec3(prop.width, prop.height, prop.depth);
+      final spec = _cityMeshes[prop.kind]!.$1;
       final distantBuilding =
-          distanceSquared > _detailDistance * _detailDistance
+          !models._meshes.containsKey(spec) ||
+              (_hasShell(prop.kind) &&
+                  distanceSquared > _detailDistance * _detailDistance)
           ? _distantBuildings[prop.kind]
           : null;
       if (distantBuilding != null) {
@@ -748,13 +731,7 @@ class _CityDriveScenery {
           dimensions: dimensions,
         );
       } else {
-        models.draw(
-          renderer,
-          _cityMeshes[prop.kind]!.$1,
-          point,
-          prop.yaw,
-          dimensions: dimensions,
-        );
+        models.draw(renderer, spec, point, prop.yaw, dimensions: dimensions);
       }
     }
   }

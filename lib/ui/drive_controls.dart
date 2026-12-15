@@ -297,7 +297,22 @@ class DrivingHud extends StatelessWidget {
                   top: 0,
                   left: layout.statusLeft,
                   right: 0,
-                  child: _DriveStatus(state: state),
+                  child: IgnorePointer(
+                    child: FittedBox(
+                      alignment: Alignment.topRight,
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: (box.maxWidth - layout.statusLeft).clamp(
+                          185.0,
+                          310.0,
+                        ),
+                        child: _DriveStatus(
+                          state: state,
+                          compact: box.maxHeight < 340,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               for (final entry in layout.boxes.entries)
                 if (_isVisible(entry.key))
@@ -412,13 +427,17 @@ class ControlPreview extends StatelessWidget {
 }
 
 class _DriveStatus extends StatelessWidget {
-  const _DriveStatus({required this.state});
+  const _DriveStatus({required this.state, required this.compact});
+  final bool compact;
   final DriveView state;
 
   @override
   Widget build(BuildContext context) {
     final vehicle = state.vehicle;
     final speed = state.mounted ? '${arabicDigits(state.speed)} كم/س' : 'ماشي';
+    final distance = compact && state.delivery != null
+        ? ' · ${arabicDigits(state.delivery!.distance)} م'
+        : '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -426,6 +445,7 @@ class _DriveStatus extends StatelessWidget {
         DecoratedBox(
           decoration: BoxDecoration(
             color: nightPanel,
+            border: Border.all(color: nightBorder),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Padding(
@@ -434,17 +454,18 @@ class _DriveStatus extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  state.location,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                if (!compact || state.delivery == null)
+                  Text(
+                    state.location,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
                 Text(
-                  '${state.mounted && vehicle != null ? '${vehicle.label} · ' : ''}$speed',
+                  '${state.mounted && vehicle != null ? '${vehicle.label} · ' : ''}$speed$distance',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: lanternGold, fontSize: 12),
@@ -454,6 +475,7 @@ class _DriveStatus extends StatelessWidget {
                     delivery: delivery,
                     goal: state.goal ?? '',
                     droppingOff: state.mission == DriveMission.carrying,
+                    compact: compact,
                   )
                 else if (state.goal case final label?)
                   Text(
@@ -496,7 +518,9 @@ class _DeliveryGuidance extends StatelessWidget {
     required this.delivery,
     required this.goal,
     required this.droppingOff,
+    required this.compact,
   });
+  final bool compact;
 
   final DriveDeliveryView delivery;
   final String goal;
@@ -506,6 +530,8 @@ class _DeliveryGuidance extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = droppingOff ? lanternGold : const Color(0xff78e7cc);
     final phase = droppingOff ? 'تسليم' : 'استلام';
+    final seconds = delivery.seconds;
+    final urgent = droppingOff && seconds != null && seconds <= 15;
     final load = '${delivery.cargo.label} × ${arabicDigits(delivery.packages)}';
     final reward = '${arabicDigits(delivery.reward)} ج.م';
     return Column(
@@ -524,7 +550,7 @@ class _DeliveryGuidance extends StatelessWidget {
               flex: 3,
               child: Text(
                 '${delivery.vip ? 'VIP · ' : ''}$phase · $goal',
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: color,
@@ -533,35 +559,41 @@ class _DeliveryGuidance extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 5),
-            Flexible(
-              flex: 2,
-              child: Text(
-                '${arabicDigits(delivery.distance)} وحدة',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11),
+            if (!compact) const SizedBox(width: 5),
+            if (!compact)
+              Flexible(
+                flex: 2,
+                child: Text(
+                  '${arabicDigits(delivery.distance)} م',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
-            ),
           ],
         ),
-        Text(
-          load,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: nightMuted, fontSize: 11),
-        ),
+        if (!compact)
+          Text(
+            load,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: nightMuted, fontSize: 11),
+          ),
         Text(
           [
-            if (delivery.seconds case final seconds?)
-              '${arabicDigits(seconds)} ث',
+            if (seconds != null)
+              '${urgent ? "⚠ " : ""}${arabicDigits(seconds)} ث',
             reward,
             if (delivery.speedBonus > 0)
-              '+${arabicDigits(delivery.speedBonus)} سرعة',
+              'حتى +${arabicDigits(delivery.speedBonus)} ج.م',
           ].join(' · '),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: lanternGold, fontSize: 11),
+          style: TextStyle(
+            color: urgent ? const Color(0xffff9385) : lanternGold,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );
